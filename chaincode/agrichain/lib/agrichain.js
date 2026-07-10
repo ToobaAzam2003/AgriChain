@@ -39,11 +39,14 @@ class AgriChain extends Contract {
             FarmLocation: farmLocation,
             Contact: contact
         };
+        console.log("===== REGISTER PRODUCER =====");
 
-        await ctx.stub.putState(
-            producerID,
-            Buffer.from(stringify(sortKeysRecursive(producer)))
-        );
+await ctx.stub.putState(
+    producerID,
+    Buffer.from(stringify(sortKeysRecursive(producer)))
+);
+
+console.log("===== SAVED SUCCESSFULLY =====");
 
         return JSON.stringify(producer);
     }
