@@ -5,7 +5,18 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 
+const connectDB = require('./config/db');
+
+const producerRoutes = require('./routes/producerRoutes');
+const productRoutes = require('./routes/productRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+
 const app = express();
+
+// ======================
+// DATABASE
+// ======================
+connectDB();
 
 // ======================
 // MIDDLEWARE
@@ -14,7 +25,7 @@ app.use(cors());
 app.use(express.json());
 
 // ======================
-// DEBUG MIDDLEWARE
+// DEBUG
 // ======================
 app.use((req, res, next) => {
     console.log(`[${req.method}] ${req.url}`);
@@ -22,7 +33,7 @@ app.use((req, res, next) => {
 });
 
 // ======================
-// HOME ROUTE
+// HOME
 // ======================
 app.get('/', (req, res) => {
     res.json({
@@ -36,14 +47,13 @@ app.get('/', (req, res) => {
 // ======================
 // ROUTES
 // ======================
-const producerRoutes = require('./routes/producerRoutes');
-
+//app.use("/api/auth", authRoutes);
 app.use('/producer', producerRoutes);
+app.use('/product', productRoutes);
+app.use('/admin', adminRoutes);
 
-// (keep others commented for now to avoid errors)
-// app.use('/product', require('./routes/productRoutes'));
+// Future modules
 // app.use('/laboratory', require('./routes/laboratoryRoutes'));
-// app.use('/admin', require('./routes/adminRoutes'));
 // app.use('/consumer', require('./routes/consumerRoutes'));
 
 // ======================
@@ -53,7 +63,7 @@ const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
     console.log('====================================');
-    console.log(' AgriChain Backend Started');
-    console.log(` Server: http://localhost:${PORT}`);
+    console.log('AgriChain Backend Started');
+    console.log(`Server running at http://localhost:${PORT}`);
     console.log('====================================');
 });

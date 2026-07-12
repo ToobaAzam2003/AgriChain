@@ -15,4 +15,7 @@ router.get('/test', (req, res) => {
 // REGISTER PRODUCER
 router.post('/register', producerController.registerProducer);
 
+// LOGIN PRODUCER
+router.post("/login", producerController.loginProducer);
+
 module.exports = router;

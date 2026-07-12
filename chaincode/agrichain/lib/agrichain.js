@@ -1,3 +1,4 @@
+//flutter run -d web-server --web-hostname 0.0.0.0
 'use strict';
 
 const { Contract } = require('fabric-contract-api');
@@ -15,6 +16,40 @@ class AgriChain extends Contract {
     }
 
     // ============================================================
+    // MSP AUTHORIZATION HELPERS
+    // ============================================================
+
+    _getClientIdentity(ctx) {
+
+        return {
+            id: ctx.clientIdentity.getID(),
+            mspId: ctx.clientIdentity.getMSPID()
+        };
+    }
+
+    _requireOrg1(ctx) {
+
+        const mspId = ctx.clientIdentity.getMSPID();
+
+        if (mspId !== "Org1MSP") {
+            throw new Error(
+                "Access denied. Only Org1 members can perform this operation."
+            );
+        }
+    }
+
+    _requireOrg2(ctx) {
+
+        const mspId = ctx.clientIdentity.getMSPID();
+
+        if (mspId !== "Org2MSP") {
+            throw new Error(
+                "Access denied. Only Org2 members can perform this operation."
+            );
+        }
+    }
+
+    // ============================================================
     // PRODUCER MODULE
     // ============================================================
 
@@ -22,9 +57,13 @@ class AgriChain extends Contract {
         ctx,
         producerID,
         producerName,
+        farmLicenseNumber,
         farmLocation,
-        contact
+        contactNumber
     ) {
+
+        // Only Org1 can register producers
+        this._requireOrg1(ctx);
 
         const exists = await this.RecordExists(ctx, producerID);
 
@@ -36,17 +75,19 @@ class AgriChain extends Contract {
             DocType: "Producer",
             ProducerID: producerID,
             ProducerName: producerName,
+            FarmLicenseNumber: farmLicenseNumber,
             FarmLocation: farmLocation,
-            Contact: contact
+            ContactNumber: contactNumber
         };
+
         console.log("===== REGISTER PRODUCER =====");
 
-await ctx.stub.putState(
-    producerID,
-    Buffer.from(stringify(sortKeysRecursive(producer)))
-);
+        await ctx.stub.putState(
+            producerID,
+            Buffer.from(stringify(sortKeysRecursive(producer)))
+        );
 
-console.log("===== SAVED SUCCESSFULLY =====");
+        console.log("===== SAVED SUCCESSFULLY =====");
 
         return JSON.stringify(producer);
     }
@@ -61,38 +102,44 @@ console.log("===== SAVED SUCCESSFULLY =====");
 
         return producerJSON.toString();
     }
-
     async UpdateProducer(
-        ctx,
-        producerID,
-        producerName,
-        farmLocation,
-        contact
-    ) {
+    ctx,
+    producerID,
+    producerName,
+    farmLicenseNumber,
+    farmLocation,
+    contactNumber
+) {
 
-        const exists = await this.RecordExists(ctx, producerID);
+    this._requireOrg1(ctx);
 
-        if (!exists) {
-            throw new Error(`Producer ${producerID} does not exist`);
-        }
+    const exists = await this.RecordExists(ctx, producerID);
 
-        const producer = {
-            DocType: "Producer",
-            ProducerID: producerID,
-            ProducerName: producerName,
-            FarmLocation: farmLocation,
-            Contact: contact
-        };
-
-        await ctx.stub.putState(
-            producerID,
-            Buffer.from(stringify(sortKeysRecursive(producer)))
-        );
-
-        return JSON.stringify(producer);
+    if (!exists) {
+        throw new Error(`Producer ${producerID} does not exist`);
     }
 
+    const producer = {
+        DocType: "Producer",
+        ProducerID: producerID,
+        ProducerName: producerName,
+        FarmLicenseNumber: farmLicenseNumber,
+        FarmLocation: farmLocation,
+        ContactNumber: contactNumber
+    };
+
+    await ctx.stub.putState(
+        producerID,
+        Buffer.from(stringify(sortKeysRecursive(producer)))
+    );
+
+    return JSON.stringify(producer);
+}
+
     async DeleteProducer(ctx, producerID) {
+
+        // Only Org1 can delete producers
+        this._requireOrg1(ctx);
 
         const exists = await this.RecordExists(ctx, producerID);
 
@@ -115,37 +162,38 @@ console.log("===== SAVED SUCCESSFULLY =====");
     // ============================================================
 
     async RegisterLaboratory(
-        ctx,
-        laboratoryID,
-        laboratoryName,
-        location,
-        contact,
-        accreditationNumber
-    ) {
+    ctx,
+    laboratoryID,
+    laboratoryName,
+    accreditationNumber,
+    laboratoryLocation,
+    contactNumber
+) {
 
-        const exists = await this.RecordExists(ctx, laboratoryID);
+    this._requireOrg2(ctx);
 
-        if (exists) {
-            throw new Error(`Laboratory ${laboratoryID} already exists`);
-        }
+    const exists = await this.RecordExists(ctx, laboratoryID);
 
-        const laboratory = {
-            DocType: "Laboratory",
-            LaboratoryID: laboratoryID,
-            LaboratoryName: laboratoryName,
-            Location: location,
-            Contact: contact,
-            AccreditationNumber: accreditationNumber
-        };
-
-        await ctx.stub.putState(
-            laboratoryID,
-            Buffer.from(stringify(sortKeysRecursive(laboratory)))
-        );
-
-        return JSON.stringify(laboratory);
+    if (exists) {
+        throw new Error(`Laboratory ${laboratoryID} already exists`);
     }
 
+    const laboratory = {
+        DocType: "Laboratory",
+        LaboratoryID: laboratoryID,
+        LaboratoryName: laboratoryName,
+        AccreditationNumber: accreditationNumber,
+        LaboratoryLocation: laboratoryLocation,
+        ContactNumber: contactNumber
+    };
+
+    await ctx.stub.putState(
+        laboratoryID,
+        Buffer.from(stringify(sortKeysRecursive(laboratory)))
+    );
+
+    return JSON.stringify(laboratory);
+}
     async ReadLaboratory(ctx, laboratoryID) {
 
         const labJSON = await ctx.stub.getState(laboratoryID);
@@ -156,40 +204,43 @@ console.log("===== SAVED SUCCESSFULLY =====");
 
         return labJSON.toString();
     }
+       async UpdateLaboratory(
+    ctx,
+    laboratoryID,
+    laboratoryName,
+    accreditationNumber,
+    laboratoryLocation,
+    contactNumber
+) {
 
-    async UpdateLaboratory(
-        ctx,
-        laboratoryID,
-        laboratoryName,
-        location,
-        contact,
-        accreditationNumber
-    ) {
+    this._requireOrg2(ctx);
 
-        const exists = await this.RecordExists(ctx, laboratoryID);
+    const exists = await this.RecordExists(ctx, laboratoryID);
 
-        if (!exists) {
-            throw new Error(`Laboratory ${laboratoryID} does not exist`);
-        }
-
-        const laboratory = {
-            DocType: "Laboratory",
-            LaboratoryID: laboratoryID,
-            LaboratoryName: laboratoryName,
-            Location: location,
-            Contact: contact,
-            AccreditationNumber: accreditationNumber
-        };
-
-        await ctx.stub.putState(
-            laboratoryID,
-            Buffer.from(stringify(sortKeysRecursive(laboratory)))
-        );
-
-        return JSON.stringify(laboratory);
+    if (!exists) {
+        throw new Error(`Laboratory ${laboratoryID} does not exist`);
     }
 
+    const laboratory = {
+        DocType: "Laboratory",
+        LaboratoryID: laboratoryID,
+        LaboratoryName: laboratoryName,
+        AccreditationNumber: accreditationNumber,
+        LaboratoryLocation: laboratoryLocation,
+        ContactNumber: contactNumber
+    };
+
+    await ctx.stub.putState(
+        laboratoryID,
+        Buffer.from(stringify(sortKeysRecursive(laboratory)))
+    );
+
+    return JSON.stringify(laboratory);
+}
     async DeleteLaboratory(ctx, laboratoryID) {
+
+        // Only Org2 can delete laboratories
+        this._requireOrg2(ctx);
 
         const exists = await this.RecordExists(ctx, laboratoryID);
 
@@ -206,7 +257,8 @@ console.log("===== SAVED SUCCESSFULLY =====");
 
         return await this.GetByDocType(ctx, "Laboratory");
     }
-        // ============================================================
+
+    // ============================================================
     // PRODUCT MODULE
     // ============================================================
 
@@ -219,6 +271,9 @@ console.log("===== SAVED SUCCESSFULLY =====");
         farmLocation,
         harvestDate
     ) {
+
+        // Only Org1 (Producer) can register products
+        this._requireOrg1(ctx);
 
         const exists = await this.RecordExists(ctx, productID);
 
@@ -278,8 +333,7 @@ console.log("===== SAVED SUCCESSFULLY =====");
 
         return productJSON.toString();
     }
-
-    async UpdateProduct(
+        async UpdateProduct(
         ctx,
         productID,
         productName,
@@ -288,6 +342,9 @@ console.log("===== SAVED SUCCESSFULLY =====");
         farmLocation,
         harvestDate
     ) {
+
+        // Only Org1 (Producer) can update products
+        this._requireOrg1(ctx);
 
         const exists = await this.RecordExists(ctx, productID);
 
@@ -314,6 +371,9 @@ console.log("===== SAVED SUCCESSFULLY =====");
     }
 
     async DeleteProduct(ctx, productID) {
+
+        // Only Org1 (Producer) can delete products
+        this._requireOrg1(ctx);
 
         const exists = await this.RecordExists(ctx, productID);
 
@@ -342,6 +402,9 @@ console.log("===== SAVED SUCCESSFULLY =====");
         testResult
     ) {
 
+        // Only Org2 (Laboratory) can submit test results
+        this._requireOrg2(ctx);
+
         const productJSON = await this.ReadProduct(ctx, productID);
 
         const product = JSON.parse(productJSON);
@@ -362,12 +425,16 @@ console.log("===== SAVED SUCCESSFULLY =====");
 
         return JSON.stringify(product);
     }
-
-    async ApproveCertification(
+        async ApproveCertification(
         ctx,
         productID,
         certificationDate
     ) {
+
+        // Only Org1 can approve certification
+        // (In a production system, this should be restricted
+        // to an Admin identity using Fabric CA attributes.)
+        this._requireOrg1(ctx);
 
         const productJSON = await this.ReadProduct(ctx, productID);
 
@@ -390,6 +457,10 @@ console.log("===== SAVED SUCCESSFULLY =====");
         certificationDate
     ) {
 
+        // Only Org1 can reject certification
+        // (Later we'll replace this with a role-based Admin check.)
+        this._requireOrg1(ctx);
+
         const productJSON = await this.ReadProduct(ctx, productID);
 
         const product = JSON.parse(productJSON);
@@ -404,7 +475,8 @@ console.log("===== SAVED SUCCESSFULLY =====");
 
         return JSON.stringify(product);
     }
-        // ============================================================
+
+    // ============================================================
     // CONSUMER TRACEABILITY MODULE
     // ============================================================
 
@@ -419,10 +491,12 @@ console.log("===== SAVED SUCCESSFULLY =====");
         let laboratory = null;
 
         if (product.LaboratoryID !== "") {
+
             const labJSON = await this.ReadLaboratory(
                 ctx,
                 product.LaboratoryID
             );
+
             laboratory = JSON.parse(labJSON);
         }
 
@@ -439,8 +513,7 @@ console.log("===== SAVED SUCCESSFULLY =====");
 
         return await this.TraceProduct(ctx, qrCode);
     }
-
-    // ============================================================
+        // ============================================================
     // COMMON QUERY FUNCTION
     // ============================================================
 
@@ -481,7 +554,7 @@ console.log("===== SAVED SUCCESSFULLY =====");
         return JSON.stringify(results);
     }
 
-    // ============================================================
+       // ============================================================
     // UTILITY FUNCTIONS
     // ============================================================
 

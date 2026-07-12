@@ -1,11 +1,60 @@
-const express = require('express');
+'use strict';
 
+console.log("productRoutes loaded");
+
+const express = require('express');
 const router = express.Router();
 
+const productController = require('../controllers/productController');
+
+// =====================================================
+// TEST ROUTE
+// =====================================================
+
 router.get('/', (req, res) => {
+
     res.json({
+
+        success: true,
+
         message: 'Product API Working'
+
     });
+
 });
 
+// =====================================================
+// REGISTER PRODUCT
+// =====================================================
+
+router.post(
+    '/register',
+    productController.registerProduct
+);
+
+// =====================================================
+// REQUEST LAB VERIFICATION
+// =====================================================
+router.put(
+    "/request-verification/:id",
+    productController.requestVerification
+);
+
+// =====================================================
+// GET ALL PRODUCTS
+// =====================================================
+
+router.get(
+    '/all',
+    productController.getProducts
+);
+
+// =====================================================
+// GET PRODUCT BY ID
+// =====================================================
+
+router.get(
+    '/:id',
+    productController.getProductById
+);
 module.exports = router;
