@@ -1,7 +1,10 @@
 'use strict';
 
 const grpc = require('@grpc/grpc-js');
-const { connect, signers } = require('@hyperledger/fabric-gateway');
+const {
+    connect,
+    signers
+} = require('@hyperledger/fabric-gateway');
 
 const fs = require('fs');
 const path = require('path');
@@ -19,8 +22,12 @@ const mspId = 'Org1MSP';
 // CRYPTO MATERIAL PATHS
 // ======================================================
 
+const userHome =
+    process.env.USERPROFILE ||
+    process.env.HOME;
+
 const cryptoPath = path.resolve(
-    process.env.HOME,
+    userHome,
     'fabric-samples',
     'test-network',
     'organizations',
@@ -39,19 +46,18 @@ const certPath = path.join(
 
 const keyDir = path.join(
     cryptoPath,
-    'users/Admin@org1.example.com/msp/keystore'
-);
-
-const keyFile = fs.readdirSync(keyDir)[0];
-
-const keyPath = path.join(
-    keyDir,
-    keyFile
+    'users',
+    'Admin@org1.example.com',
+    'msp',
+    'keystore'
 );
 
 const tlsPath = path.join(
     cryptoPath,
-    'peers/peer0.org1.example.com/tls/ca.crt'
+    'peers',
+    'peer0.org1.example.com',
+    'tls',
+    'ca.crt'
 );
 
 // ======================================================
@@ -66,44 +72,86 @@ const peerHostAlias = 'peer0.org1.example.com';
 // ======================================================
 
 async function getContract() {
+    /*
+     * Check Fabric files only when a blockchain operation
+     * actually requests a Fabric connection.
+     */
 
-    // TLS Certificate
+    if (!fs.existsSync(keyDir)) {
+        throw new Error(
+            'Hyperledger Fabric is not configured on this computer. ' +
+            'The Fabric integration will be completed by the blockchain developer.'
+        );
+    }
+
+    if (!fs.existsSync(certPath)) {
+        throw new Error(
+            `Fabric identity certificate was not found: ${certPath}`
+        );
+    }
+
+    if (!fs.existsSync(tlsPath)) {
+        throw new Error(
+            `Fabric TLS certificate was not found: ${tlsPath}`
+        );
+    }
+
+    const keyFiles = fs.readdirSync(keyDir);
+
+    if (keyFiles.length === 0) {
+        throw new Error(
+            'No Hyperledger Fabric private key was found.'
+        );
+    }
+
+    const keyPath = path.join(
+        keyDir,
+        keyFiles[0]
+    );
+
+    // TLS certificate
     const tlsRootCert = fs.readFileSync(tlsPath);
 
-    // gRPC Client
+    // gRPC client
     const client = new grpc.Client(
         peerEndpoint,
         grpc.credentials.createSsl(tlsRootCert),
         {
-            'grpc.ssl_target_name_override': peerHostAlias,
+            'grpc.ssl_target_name_override': peerHostAlias
         }
     );
 
-    // Identity
+    // Fabric identity
     const identity = {
         mspId,
-        credentials: fs.readFileSync(certPath),
+        credentials: fs.readFileSync(certPath)
     };
 
-    // Private Key
+    // Private key
     const privateKey = crypto.createPrivateKey(
         fs.readFileSync(keyPath)
     );
 
-    const signer = signers.newPrivateKeySigner(privateKey);
+    const signer = signers.newPrivateKeySigner(
+        privateKey
+    );
 
-    // Gateway
+    // Fabric gateway
     const gateway = connect({
         client,
         identity,
-        signer,
+        signer
     });
 
-    // Network
-    const network = gateway.getNetwork(channelName);
+    // Channel
+    const network = gateway.getNetwork(
+        channelName
+    );
 
-    // Smart Contract
-    const contract = network.getContract(chaincodeName);
+    // Smart contract
+    const contract = network.getContract(
+        chaincodeName
+    );
 
     return {
         gateway,
@@ -112,5 +160,5 @@ async function getContract() {
 }
 
 module.exports = {
-    getContract,
+    getContract
 };

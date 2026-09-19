@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/product_service.dart';
 import 'consumer_product_details_screen.dart';
+import 'qr_scanner_screen.dart';
 
 class ConsumerDashboard extends StatefulWidget {
   const ConsumerDashboard({super.key});
@@ -14,9 +15,9 @@ class _ConsumerDashboardState extends State<ConsumerDashboard> {
 
   Future<void> searchProduct() async {
     if (productIdController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter Product ID')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please enter Product ID')));
       return;
     }
 
@@ -25,9 +26,9 @@ class _ConsumerDashboardState extends State<ConsumerDashboard> {
     );
 
     if (product == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Product not found')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Product not found')));
       return;
     }
 
@@ -39,10 +40,61 @@ class _ConsumerDashboardState extends State<ConsumerDashboard> {
     );
   }
 
-  void scanQrCode() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('QR scanner will be connected later')),
+  Future<void> scanQrCode() async {
+    final scannedValue = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const QrScannerScreen()),
     );
+
+    if (!mounted || scannedValue == null || scannedValue.trim().isEmpty) {
+      return;
+    }
+
+    final productId = extractProductId(scannedValue);
+
+    if (productId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('The QR code does not contain a valid product ID.'),
+        ),
+      );
+      return;
+    }
+
+    productIdController.text = productId;
+
+    await searchProduct();
+  }
+
+  String extractProductId(String qrValue) {
+    final value = qrValue.trim();
+
+    // Plain MongoDB product ID
+    if (RegExp(r'^[a-fA-F0-9]{24}$').hasMatch(value)) {
+      return value;
+    }
+
+    // URL such as:
+    // https://agrichain.app/product/PRODUCT_ID
+    final uri = Uri.tryParse(value);
+
+    if (uri != null) {
+      final queryProductId = uri.queryParameters['productId'];
+
+      if (queryProductId != null && queryProductId.isNotEmpty) {
+        return queryProductId;
+      }
+
+      if (uri.pathSegments.isNotEmpty) {
+        final lastSegment = uri.pathSegments.last;
+
+        if (RegExp(r'^[a-fA-F0-9]{24}$').hasMatch(lastSegment)) {
+          return lastSegment;
+        }
+      }
+    }
+
+    return '';
   }
 
   @override
@@ -54,9 +106,7 @@ class _ConsumerDashboardState extends State<ConsumerDashboard> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Consumer Verification'),
-      ),
+      appBar: AppBar(title: const Text('Consumer Verification')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(

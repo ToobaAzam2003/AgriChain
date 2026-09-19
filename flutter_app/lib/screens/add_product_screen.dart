@@ -4,34 +4,24 @@ import '../services/product_service.dart';
 class AddProductScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const AddProductScreen({
-    super.key,
-    required this.userData,
-  });
+  const AddProductScreen({super.key, required this.userData});
 
   @override
-  State<AddProductScreen> createState() =>
-      _AddProductScreenState();
+  State<AddProductScreen> createState() => _AddProductScreenState();
 }
 
-class _AddProductScreenState
-    extends State<AddProductScreen> {
+class _AddProductScreenState extends State<AddProductScreen> {
+  final productNameController = TextEditingController();
 
-  final productNameController =
-      TextEditingController();
+  final descriptionController = TextEditingController();
 
-  final descriptionController =
-      TextEditingController();
-
-  final productionDateController =
-      TextEditingController();
+  final productionDateController = TextEditingController();
 
   bool isLoading = false;
 
   String selectedCategory = "Organic Farming";
 
   final List<String> categories = [
-
     "Organic Farming",
 
     "Natural Farming",
@@ -39,7 +29,6 @@ class _AddProductScreenState
     "Hydroponic Farming",
 
     "Greenhouse Farming",
-
   ];
 
   // =====================================================
@@ -47,9 +36,7 @@ class _AddProductScreenState
   // =====================================================
 
   Future<void> pickDate() async {
-
     DateTime? pickedDate = await showDatePicker(
-
       context: context,
 
       initialDate: DateTime.now(),
@@ -57,16 +44,12 @@ class _AddProductScreenState
       firstDate: DateTime(2020),
 
       lastDate: DateTime.now(),
-
     );
 
     if (pickedDate != null) {
-
       productionDateController.text =
           "${pickedDate.day}/${pickedDate.month}/${pickedDate.year}";
-
     }
-
   }
 
   // =====================================================
@@ -74,96 +57,81 @@ class _AddProductScreenState
   // =====================================================
 
   Future<void> addProduct() async {
-  if (productNameController.text.isEmpty ||
-      productionDateController.text.isEmpty ||
-      descriptionController.text.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Please fill all required fields."),
-      ),
-    );
-    return;
-  }
+    if (productNameController.text.isEmpty ||
+        productionDateController.text.isEmpty ||
+        descriptionController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please fill all required fields.")),
+      );
+      return;
+    }
 
-  // ===========================
-  // DEBUG
-  // ===========================
-  debugPrint("========== USER DATA ==========");
-  debugPrint(widget.userData.toString());
+    // ===========================
+    // DEBUG
+    // ===========================
+    debugPrint("========== USER DATA ==========");
+    debugPrint(widget.userData.toString());
 
-  debugPrint("Producer id: ${widget.userData["id"]}");
-  debugPrint("Producer _id: ${widget.userData["_id"]}");
+    debugPrint("Producer id: ${widget.userData["id"]}");
+    debugPrint("Producer _id: ${widget.userData["_id"]}");
 
-  final product = {
-    "productName": productNameController.text,
-    "category": selectedCategory,
-    "producerID": widget.userData["producerID"], // We'll verify this
-    "harvestDate": productionDateController.text,
-    "description": descriptionController.text,
-  };
+    final product = {
+      "productName": productNameController.text,
+      "category": selectedCategory,
+      "producerID": widget.userData["producerID"], // We'll verify this
+      "harvestDate": productionDateController.text,
+      "description": descriptionController.text,
+    };
 
-  debugPrint("========== PRODUCT ==========");
-  debugPrint(product.toString());
+    debugPrint("========== PRODUCT ==========");
+    debugPrint(product.toString());
 
-  setState(() {
-    isLoading = true;
-  });
+    setState(() {
+      isLoading = true;
+    });
 
-  try {
-    await ProductService.addProduct(product);
+    try {
+      await ProductService.addProduct(product);
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Product registered successfully."),
-      ),
-    );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Product registered successfully.")),
+      );
 
-    Navigator.pop(context);
-  } catch (e) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(e.toString()),
-      ),
-    );
-  } finally {
-    if (mounted) {
-      setState(() {
-        isLoading = false;
-      });
+      Navigator.pop(context);
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
-}
 
   // =====================================================
   // Text Field Widget
   // =====================================================
 
   Widget inputField(
+    String label,
 
-      String label,
+    TextEditingController controller,
 
-      TextEditingController controller,
+    IconData icon, {
 
-      IconData icon,
+    bool readOnly = false,
 
-      {
-
-        bool readOnly = false,
-
-        VoidCallback? onTap,
-
-      }
-
-      ) {
-
+    VoidCallback? onTap,
+  }) {
     return Padding(
-
       padding: const EdgeInsets.only(bottom: 18),
 
       child: TextField(
-
         controller: controller,
 
         readOnly: readOnly,
@@ -171,29 +139,18 @@ class _AddProductScreenState
         onTap: onTap,
 
         decoration: InputDecoration(
-
           labelText: label,
 
           prefixIcon: Icon(icon),
 
-          border: OutlineInputBorder(
-
-            borderRadius:
-            BorderRadius.circular(12),
-
-          ),
-
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
-
       ),
-
     );
-
   }
 
   @override
   void dispose() {
-
     productNameController.dispose();
 
     descriptionController.dispose();
@@ -201,96 +158,57 @@ class _AddProductScreenState
     productionDateController.dispose();
 
     super.dispose();
-
   }
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
-
-      appBar: AppBar(
-
-        title: const Text(
-            "Register Product"),
-
-      ),
+      appBar: AppBar(title: const Text("Register Product")),
 
       body: SingleChildScrollView(
-
         padding: const EdgeInsets.all(24),
 
         child: Card(
-
           elevation: 4,
 
           shape: RoundedRectangleBorder(
-
-            borderRadius:
-            BorderRadius.circular(16),
-
+            borderRadius: BorderRadius.circular(16),
           ),
 
           child: Padding(
-
-            padding:
-            const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(20),
 
             child: Column(
-
               children: [
-
-                const Icon(
-
-                  Icons.eco,
-
-                  size: 70,
-
-                  color: Colors.green,
-
-                ),
+                const Icon(Icons.eco, size: 70, color: Colors.green),
 
                 const SizedBox(height: 12),
 
                 const Text(
-
                   "Register Organic Product",
 
-                  style: TextStyle(
-
-                    fontSize: 22,
-
-                    fontWeight:
-                    FontWeight.bold,
-
-                  ),
-
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
 
                 const SizedBox(height: 24),
 
                 inputField(
-
                   "Product Name",
 
                   productNameController,
 
                   Icons.inventory,
-
                 ),
 
                 inputField(
-
                   "Product Description",
 
                   descriptionController,
 
                   Icons.description,
-
                 ),
 
                 inputField(
-
                   "Harvest Date",
 
                   productionDateController,
@@ -300,136 +218,74 @@ class _AddProductScreenState
                   readOnly: true,
 
                   onTap: pickDate,
-
                 ),
 
                 Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
 
-                  padding:
-                  const EdgeInsets.only(
-                      bottom: 20),
-
-                  child:
-                  DropdownButtonFormField<String>(
-
+                  child: DropdownButtonFormField<String>(
                     value: selectedCategory,
 
                     decoration: InputDecoration(
-
                       labelText: "Category",
 
-                      prefixIcon:
-                      const Icon(
-                          Icons.category),
+                      prefixIcon: const Icon(Icons.category),
 
-                      border:
-                      OutlineInputBorder(
-
-                        borderRadius:
-                        BorderRadius.circular(
-                            12),
-
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-
                     ),
 
-                    items: categories
-                        .map((category) {
-
+                    items: categories.map((category) {
                       return DropdownMenuItem(
-
                         value: category,
 
                         child: Text(category),
-
                       );
-
                     }).toList(),
 
                     onChanged: (value) {
-
                       setState(() {
-
-                        selectedCategory =
-                            value!;
-
+                        selectedCategory = value!;
                       });
-
                     },
-
                   ),
-
                 ),
 
                 SizedBox(
-
                   width: double.infinity,
 
                   height: 50,
 
-                  child:
-                  ElevatedButton.icon(
-
-                    onPressed:
-                    isLoading
-                        ? null
-                        : addProduct,
+                  child: ElevatedButton.icon(
+                    onPressed: isLoading ? null : addProduct,
 
                     icon: isLoading
-
                         ? const SizedBox(
+                            width: 18,
 
-                      width: 18,
+                            height: 18,
 
-                      height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
 
-                      child:
-                      CircularProgressIndicator(
-
-                        strokeWidth: 2,
-
-                        color: Colors.white,
-
-                      ),
-
-                    )
-
-                        : const Icon(
-                        Icons.add),
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.add),
 
                     label: Text(
+                      isLoading ? "Submitting..." : "Register Product",
 
-                      isLoading
-
-                          ? "Submitting..."
-
-                          : "Register Product",
-
-                      style:
-                      const TextStyle(
-
-                        fontSize: 18,
-
-                      ),
-
+                      style: const TextStyle(fontSize: 18),
                     ),
-
                   ),
-
                 ),
-
               ],
-
             ),
-
           ),
-
         ),
-
       ),
-
     );
-
   }
-
 }

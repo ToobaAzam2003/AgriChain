@@ -60,19 +60,22 @@ class _LoginScreenState extends State<LoginScreen> {
           case 'Laboratory':
             Navigator.pushReplacement(
               context,
-              MaterialPageRoute(builder: (_) => const LabDashboard()),
+              MaterialPageRoute(
+                builder: (_) => LabDashboard(userData: userData),
+              ),
             );
             break;
         }
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     } finally {
       setState(() => isLoading = false);
     }
   }
+
   @override
   void dispose() {
     emailController.dispose();
@@ -89,10 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return TextField(
       controller: controller,
       obscureText: isPassword,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-      ),
+      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
     );
   }
 
@@ -155,11 +155,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: ElevatedButton(
                         onPressed: isLoading ? null : loginUser,
                         child: isLoading
-                            ? const CircularProgressIndicator(color: Colors.white)
+                            ? const CircularProgressIndicator(
+                                color: Colors.white,
+                              )
                             : const Text(
-                          'Login',
-                          style: TextStyle(fontSize: 18),
-                        ),
+                                'Login',
+                                style: TextStyle(fontSize: 18),
+                              ),
                       ),
                     ),
 
@@ -170,7 +172,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (widget.selectedRole == 'Admin') {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Admin account is created by system owner only'),
+                              content: Text(
+                                'Admin account is created by system owner only',
+                              ),
                             ),
                           );
                           return;

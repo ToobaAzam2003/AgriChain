@@ -2,6 +2,7 @@
 
 const Producer = require('../models/Producer');
 const Laboratory = require('../models/Laboratory');
+const Product = require('../models/Product');
 
 // ======================================================
 // ADMIN LOGIN
@@ -78,6 +79,88 @@ exports.getPendingRequests = async (req, res) => {
 
     }
 
+};
+// ======================================================
+// GET ALL LABORATORIES
+// ======================================================
+
+exports.getAllLaboratories = async (req, res) => {
+    try {
+        const laboratories = await Laboratory.find()
+            .select('-passwordHash')
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Laboratories fetched successfully.',
+            data: laboratories
+        });
+    } catch (err) {
+        console.error(
+            'Get Laboratories Error:',
+            err
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: err.message
+        });
+    }
+};
+
+// ======================================================
+// GET ALL PRODUCERS
+// ======================================================
+
+exports.getAllProducers = async (req, res) => {
+    try {
+        const producers = await Producer.find()
+            .select('-passwordHash')
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Producers fetched successfully.',
+            data: producers
+        });
+    } catch (err) {
+        console.error(
+            'Get Producers Error:',
+            err
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: err.message
+        });
+    }
+};
+
+// ======================================================
+// GET ALL PRODUCTS
+// ======================================================
+
+exports.getAllProducts = async (req, res) => {
+    try {
+        const products = await Product.find()
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Products fetched successfully.',
+            data: products
+        });
+    } catch (err) {
+        console.error(
+            'Get Products Error:',
+            err
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: err.message
+        });
+    }
 };
 
 // ======================================================

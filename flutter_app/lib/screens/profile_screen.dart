@@ -5,8 +5,21 @@ class ProfileScreen extends StatelessWidget {
 
   const ProfileScreen({super.key, required this.userData});
 
-  Widget row(String title, String value, IconData icon) {
+  String getValue(List<String> possibleKeys) {
+    for (final key in possibleKeys) {
+      final value = userData[key];
+
+      if (value != null && value.toString().trim().isNotEmpty) {
+        return value.toString();
+      }
+    }
+
+    return 'N/A';
+  }
+
+  Widget profileRow(String title, String value, IconData icon) {
     return Card(
+      margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
         leading: Icon(icon, color: Colors.green),
         title: Text(title),
@@ -17,13 +30,33 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final name = getValue(['fullName', 'name', 'laboratoryName']);
+
+    final email = getValue(['email']);
+
+    final role = getValue(['role']);
+
+    final licenseNumber = getValue([
+      'farmLicenseNumber',
+      'licenseNumber',
+      'laboratoryLicenseNumber',
+      'labLicenseNumber',
+    ]);
+
+    final location = getValue([
+      'farmLocation',
+      'location',
+      'laboratoryAddress',
+      'address',
+    ]);
+
+    final contact = getValue(['contactNumber', 'contact', 'phone']);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Profile'),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
+      appBar: AppBar(title: const Text('My Profile')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
           children: [
             CircleAvatar(
               radius: 45,
@@ -31,13 +64,12 @@ class ProfileScreen extends StatelessWidget {
               child: const Icon(Icons.person, size: 55, color: Colors.green),
             ),
             const SizedBox(height: 20),
-
-            row('Name', userData['name'] ?? 'N/A', Icons.person),
-            row('Email', userData['email'] ?? 'N/A', Icons.email),
-            row('Role', userData['role'] ?? 'N/A', Icons.badge),
-            row('License Number', userData['licenseNumber'] ?? 'N/A', Icons.verified),
-            row('Location', userData['location'] ?? 'N/A', Icons.location_on),
-            row('Contact', userData['contact'] ?? 'N/A', Icons.phone),
+            profileRow('Name', name, Icons.person),
+            profileRow('Email', email, Icons.email),
+            profileRow('Role', role, Icons.badge),
+            profileRow('License Number', licenseNumber, Icons.verified),
+            profileRow('Location', location, Icons.location_on),
+            profileRow('Contact', contact, Icons.phone),
           ],
         ),
       ),

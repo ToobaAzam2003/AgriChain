@@ -22,30 +22,22 @@ class DashboardStatCard extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         child: Column(
           children: [
-
             CircleAvatar(
               radius: 24,
               backgroundColor: color.withOpacity(.15),
-              child: Icon(icon,color: color),
+              child: Icon(icon, color: color),
             ),
 
-            const SizedBox(height:12),
+            const SizedBox(height: 12),
 
             Text(
               value,
-              style: const TextStyle(
-                fontSize:28,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
             ),
 
-            const SizedBox(height:6),
+            const SizedBox(height: 6),
 
-            Text(
-              title,
-              textAlign: TextAlign.center,
-            )
-
+            Text(title, textAlign: TextAlign.center),
           ],
         ),
       ),

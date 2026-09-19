@@ -46,6 +46,11 @@ router.get(
 // PRODUCER
 // ========================================
 
+router.get(
+    '/producers',
+    adminController.getAllProducers
+);
+
 router.put(
     '/approve/producer/:id',
     adminController.approveProducer
@@ -60,6 +65,11 @@ router.put(
 // LABORATORY
 // ========================================
 
+router.get(
+    '/laboratories',
+    adminController.getAllLaboratories
+);
+
 router.put(
     '/approve/laboratory/:id',
     adminController.approveLaboratory
@@ -68,6 +78,14 @@ router.put(
 router.put(
     '/reject/laboratory/:id',
     adminController.rejectLaboratory
+);
+// ========================================
+// PRODUCTS
+// ========================================
+
+router.get(
+    '/products',
+    adminController.getAllProducts
 );
 
 module.exports = router;

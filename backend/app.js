@@ -10,6 +10,7 @@ const connectDB = require('./config/db');
 const producerRoutes = require('./routes/producerRoutes');
 const productRoutes = require('./routes/productRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const laboratoryRoutes = require('./routes/laboratoryRoutes');
 
 const app = express();
 
@@ -51,9 +52,9 @@ app.get('/', (req, res) => {
 app.use('/producer', producerRoutes);
 app.use('/product', productRoutes);
 app.use('/admin', adminRoutes);
+app.use('/laboratory', laboratoryRoutes);
 
 // Future modules
-// app.use('/laboratory', require('./routes/laboratoryRoutes'));
 // app.use('/consumer', require('./routes/consumerRoutes'));
 
 // ======================

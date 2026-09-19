@@ -8,6 +8,11 @@ class Product {
   final String harvestDate;
   final String description;
   final String organicStatus;
+  final String laboratoryID;
+  final String laboratoryName;
+  final String testResult;
+  final String labRemarks;
+  final String certificationDate;
   final String blockchainHash;
 
   Product({
@@ -20,6 +25,11 @@ class Product {
     required this.harvestDate,
     required this.description,
     required this.organicStatus,
+    this.laboratoryID = '',
+    this.laboratoryName = '',
+    this.testResult = '',
+    this.labRemarks = '',
+    this.certificationDate = '',
     required this.blockchainHash,
   });
 }

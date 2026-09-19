@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import '../models/product_model.dart';
-import '../services/product_service.dart';
+import '../services/laboratory_service.dart';
+import 'laboratory_verification_screen.dart';
 
 class LabDashboard extends StatefulWidget {
-  const LabDashboard({super.key});
+  final Map<String, dynamic> userData;
+
+  const LabDashboard({super.key, required this.userData});
 
   @override
   State<LabDashboard> createState() => _LabDashboardState();
@@ -31,27 +34,18 @@ class _LabDashboardState extends State<LabDashboard> {
         automaticallyImplyLeading: false,
       ),
       body: FutureBuilder<List<Product>>(
-        future: ProductService.getProducts(),
+        future: LaboratoryService.getVerificationRequests(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
           }
 
           if (snapshot.hasError) {
-            return Center(
-              child: Text(snapshot.error.toString()),
-            );
+            return Center(child: Text(snapshot.error.toString()));
           }
 
           // Only show products waiting for laboratory verification
-          final products = (snapshot.data ?? [])
-              .where((p) =>
-                  p.organicStatus ==
-                  "Verification Requested")
-              .toList();
+          final products = snapshot.data ?? [];
 
           if (products.isEmpty) {
             return const Center(
@@ -73,57 +67,39 @@ class _LabDashboardState extends State<LabDashboard> {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-
                       Text(
                         product.productName,
                         style: const TextStyle(
                           fontSize: 20,
-                          fontWeight:
-                              FontWeight.bold,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
 
                       const SizedBox(height: 10),
 
-                      Text(
-                        "Category: ${product.category}",
-                      ),
+                      Text("Category: ${product.category}"),
 
-                      Text(
-                        "Producer: ${product.producerName}",
-                      ),
+                      Text("Producer: ${product.producerName}"),
 
-                      Text(
-                        "Farm Location: ${product.farmLocation}",
-                      ),
+                      Text("Farm Location: ${product.farmLocation}"),
 
-                      Text(
-                        "Harvest Date: ${product.harvestDate}",
-                      ),
+                      Text("Harvest Date: ${product.harvestDate}"),
 
                       if (product.description.isNotEmpty)
-                        Text(
-                          "Description: ${product.description}",
-                        ),
+                        Text("Description: ${product.description}"),
 
                       const SizedBox(height: 12),
 
                       Chip(
-                        label: Text(
+                        label: Text(product.organicStatus),
+                        backgroundColor: statusColor(
                           product.organicStatus,
-                        ),
-                        backgroundColor:
-                            statusColor(
-                              product.organicStatus,
-                            ).withOpacity(0.15),
+                        ).withOpacity(0.15),
                         labelStyle: TextStyle(
-                          color: statusColor(
-                              product.organicStatus),
-                          fontWeight:
-                              FontWeight.bold,
+                          color: statusColor(product.organicStatus),
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
 
@@ -132,24 +108,25 @@ class _LabDashboardState extends State<LabDashboard> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          onPressed: () {
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  "Verification module coming next.",
+                          onPressed: () async {
+                            final result = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => LaboratoryVerificationScreen(
+                                  product: product,
+                                  laboratoryData: widget.userData,
                                 ),
                               ),
                             );
+
+                            if (result == true && mounted) {
+                              setState(() {});
+                            }
                           },
-                          icon: const Icon(
-                              Icons.science),
-                          label: const Text(
-                            "Open Verification",
-                          ),
+                          icon: const Icon(Icons.science),
+                          label: const Text("Open Verification"),
                         ),
                       ),
-
                     ],
                   ),
                 ),

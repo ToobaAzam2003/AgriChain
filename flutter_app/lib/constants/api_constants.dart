@@ -9,18 +9,25 @@ class ApiConstants {
   // Laboratory
   static const String laboratoryRegister = "$baseUrl/laboratory/register";
   static const String laboratoryLogin = "$baseUrl/laboratory/login";
+  static const String laboratoryVerificationRequests =
+      '$baseUrl/laboratory/verification-requests';
+
+  static const String verifyProduct = '$baseUrl/laboratory/verify';
 
   // Admin
   static const String adminLogin = "$baseUrl/admin/login";
   static const String pendingRequests = "$baseUrl/admin/pending";
+  static const String producers = "$baseUrl/admin/producers";
+  static const String laboratories = "$baseUrl/admin/laboratories";
+  static const String adminProducts = "$baseUrl/admin/products";
   static const String approveProducer = "$baseUrl/admin/approve/producer";
   static const String rejectProducer = "$baseUrl/admin/reject/producer";
   static const String approveLaboratory = "$baseUrl/admin/approve/laboratory";
   static const String rejectLaboratory = "$baseUrl/admin/reject/laboratory";
-
   // Product
   static const String addProduct = "$baseUrl/product/register";
   static const String getProducts = "$baseUrl/product/all";
   static const String product = "$baseUrl/product";
-  static const String requestVerification ="$baseUrl/product/request-verification";
+  static const String requestVerification =
+      "$baseUrl/product/request-verification";
 }

@@ -14,110 +14,67 @@ import 'product_list_screen.dart';
 class ProducerDashboard extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const ProducerDashboard({
-    super.key,
-    required this.userData,
-  });
+  const ProducerDashboard({super.key, required this.userData});
 
   @override
-  State<ProducerDashboard> createState() =>
-      _ProducerDashboardState();
+  State<ProducerDashboard> createState() => _ProducerDashboardState();
 }
 
-class _ProducerDashboardState
-    extends State<ProducerDashboard> {
-
+class _ProducerDashboardState extends State<ProducerDashboard> {
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
+      appBar: AppBar(title: const Text("Producer Dashboard")),
 
-      appBar: AppBar(
-        title: const Text("Producer Dashboard"),
-      ),
-
-      drawer: AppDrawer(
-        userData: widget.userData,
-      ),
+      drawer: AppDrawer(userData: widget.userData),
 
       body: FutureBuilder<List<Product>>(
-
         future: ProductService.getProducts(),
 
         builder: (context, snapshot) {
-
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
-
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
           }
 
           if (snapshot.hasError) {
-
-            return Center(
-              child: Text(
-                snapshot.error.toString(),
-              ),
-            );
-
+            return Center(child: Text(snapshot.error.toString()));
           }
 
-          final allProducts =
-              snapshot.data ?? [];
+          final allProducts = snapshot.data ?? [];
 
           // Show only logged-in producer products
           final products = allProducts.where((product) {
-
-            return product.producerID ==
-                widget.userData['id'];
-
+            return product.producerID == widget.userData['id'];
           }).toList();
 
           final requests = products.where((product) {
-
-            return product.organicStatus ==
-                "Verification Requested";
-
+            return product.organicStatus == "Verification Requested";
           }).length;
 
           final verified = products.where((product) {
-
-            return product.organicStatus ==
-                "Certified";
-
+            return product.organicStatus == "Certified";
           }).length;
 
           return SingleChildScrollView(
-
             padding: const EdgeInsets.all(20),
 
             child: Column(
-
               children: [
-
                 DashboardHeader(
-
-                  title:
-                      "Welcome ${widget.userData['fullName']}",
+                  title: "Welcome ${widget.userData['fullName']}",
 
                   subtitle:
                       "Manage your organic products securely with blockchain technology.",
-
                 ),
 
                 const SizedBox(height: 24),
 
                 GridView.count(
-
                   crossAxisCount: 2,
 
                   shrinkWrap: true,
 
-                  physics:
-                      const NeverScrollableScrollPhysics(),
+                  physics: const NeverScrollableScrollPhysics(),
 
                   crossAxisSpacing: 12,
 
@@ -126,9 +83,7 @@ class _ProducerDashboardState
                   childAspectRatio: 1.15,
 
                   children: [
-
                     DashboardStatCard(
-
                       icon: Icons.inventory,
 
                       title: "Products",
@@ -136,11 +91,9 @@ class _ProducerDashboardState
                       value: products.length.toString(),
 
                       color: Colors.green,
-
                     ),
 
                     DashboardStatCard(
-
                       icon: Icons.pending_actions,
 
                       title: "Requests",
@@ -148,11 +101,9 @@ class _ProducerDashboardState
                       value: requests.toString(),
 
                       color: Colors.orange,
-
                     ),
 
                     DashboardStatCard(
-
                       icon: Icons.verified,
 
                       title: "Certified",
@@ -160,11 +111,9 @@ class _ProducerDashboardState
                       value: verified.toString(),
 
                       color: Colors.blue,
-
                     ),
 
                     DashboardStatCard(
-
                       icon: Icons.account_tree,
 
                       title: "Blockchain",
@@ -172,93 +121,58 @@ class _ProducerDashboardState
                       value: products.length.toString(),
 
                       color: Colors.purple,
-
                     ),
-
                   ],
-
                 ),
 
                 const SizedBox(height: 24),
 
                 DashboardActionCard(
-
                   icon: Icons.add_circle,
 
                   title: "Register Product",
 
-                  subtitle:
-                      "Add a new organic product",
+                  subtitle: "Add a new organic product",
 
                   onTap: () async {
-
                     await Navigator.push(
-
                       context,
 
                       MaterialPageRoute(
-
-                        builder: (_) => AddProductScreen(
-
-                          userData: widget.userData,
-
-                        ),
-
+                        builder: (_) =>
+                            AddProductScreen(userData: widget.userData),
                       ),
-
                     );
 
                     setState(() {});
-
                   },
-
                 ),
 
                 DashboardActionCard(
-
                   icon: Icons.inventory_2,
 
                   title: "My Products",
 
-                  subtitle:
-                      "View your registered products",
+                  subtitle: "View your registered products",
 
                   onTap: () async {
-
                     await Navigator.push(
-
                       context,
 
                       MaterialPageRoute(
-
-                        builder: (_) => ProductListScreen(
-
-                          userData: widget.userData,
-
-                        ),
-
+                        builder: (_) =>
+                            ProductListScreen(userData: widget.userData),
                       ),
-
                     );
 
                     setState(() {});
-
                   },
-
                 ),
-
               ],
-
             ),
-
           );
-
         },
-
       ),
-
     );
-
   }
-
 }

@@ -45,9 +45,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         licenseController.text.isEmpty ||
         locationController.text.isEmpty ||
         contactController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill all fields')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please fill all fields')));
       return;
     }
 
@@ -76,9 +76,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Navigator.pop(context);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     } finally {
       setState(() => isLoading = false);
     }
@@ -95,10 +95,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: TextField(
         controller: controller,
         obscureText: isPassword,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-        ),
+        decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
       ),
     );
   }
@@ -117,12 +114,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final isProducerOrLab =
-        widget.selectedRole == 'Producer' || widget.selectedRole == 'Laboratory';
+        widget.selectedRole == 'Producer' ||
+        widget.selectedRole == 'Laboratory';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${widget.selectedRole} Registration'),
-      ),
+      appBar: AppBar(title: Text('${widget.selectedRole} Registration')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -210,11 +206,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: ElevatedButton(
                         onPressed: isLoading ? null : registerUser,
                         child: isLoading
-                            ? const CircularProgressIndicator(color: Colors.white)
+                            ? const CircularProgressIndicator(
+                                color: Colors.white,
+                              )
                             : const Text(
-                          'Submit for Approval',
-                          style: TextStyle(fontSize: 18),
-                        ),
+                                'Submit for Approval',
+                                style: TextStyle(fontSize: 18),
+                              ),
                       ),
                     ),
                   ],
