@@ -4,16 +4,17 @@ console.log("productController loaded");
 
 const Product = require('../models/Product');
 const Producer = require('../models/Producer');
-const { getContract } = require('../gateway/fabricGateway');
+const Laboratory = require('../models/Laboratory');
+
+//const { getContract } = require('../gateway/fabricGateway');
 
 // =====================================================
 // REGISTER PRODUCT
 // =====================================================
 
 exports.registerProduct = async (req, res) => {
-    console.log("Incoming Body:", req.body);
 
-    let gateway;
+    console.log("Incoming Body:", req.body);
 
     try {
 
@@ -21,121 +22,170 @@ exports.registerProduct = async (req, res) => {
             productName,
             category,
             producerID,
+            laboratoryID,
             harvestDate,
             description
         } = req.body;
 
         // =====================================================
-        // Validation
+        // VALIDATION
         // =====================================================
 
         if (
             !productName ||
             !category ||
             !producerID ||
+            !laboratoryID ||
             !harvestDate
         ) {
+
             return res.status(400).json({
                 success: false,
                 message: "All required fields are missing."
             });
+
         }
 
         // =====================================================
-        // Verify Producer Exists
+        // VERIFY PRODUCER EXISTS
         // =====================================================
 
-        const producer = await Producer.findById(producerID);
+        const producer =
+            await Producer.findById(producerID);
 
         if (!producer) {
+
             return res.status(404).json({
                 success: false,
                 message: "Producer not found."
             });
+
         }
 
+        // =====================================================
+        // VERIFY PRODUCER IS APPROVED
+        // =====================================================
+
         if (producer.approvalStatus !== "Approved") {
+
             return res.status(403).json({
                 success: false,
                 message: "Producer is not approved."
             });
+
         }
 
         // =====================================================
-        // Save Product in MongoDB
+        // VERIFY LABORATORY EXISTS
+        // =====================================================
+
+        const laboratory =
+            await Laboratory.findOne({
+                laboratoryID: laboratoryID.toString().trim()
+            });
+
+        if (!laboratory) {
+
+            return res.status(404).json({
+                success: false,
+                message: "Selected laboratory not found."
+            });
+
+        }
+
+        // =====================================================
+        // VERIFY LABORATORY IS APPROVED
+        // =====================================================
+
+        if (laboratory.approvalStatus !== "Approved") {
+
+            return res.status(403).json({
+                success: false,
+                message:
+                    "Selected laboratory is not approved."
+            });
+
+        }
+
+        // =====================================================
+        // SAVE PRODUCT IN MONGODB
+        // =====================================================
+        //
+        // Product is NOT stored on Fabric at registration.
+        //
+        // Flow:
+        //
+        // Producer registers product
+        //        ↓
+        // MongoDB = Pending
+        //        ↓
+        // Producer requests verification
+        //        ↓
+        // Assigned laboratory verifies
+        //        ↓
+        // Certified / Rejected
+        //        ↓
+        // Record verification on Fabric
+        //
         // =====================================================
 
         const newProduct = new Product({
 
             productName,
+
             category,
 
-            producerID: producer._id.toString(),
+            producerID:
+                producer._id.toString(),
 
-            producerName: producer.fullName,
+            producerName:
+                producer.fullName,
 
-            farmLocation: producer.farmLocation,
+            farmLocation:
+                producer.farmLocation,
 
             harvestDate,
 
             description,
 
-            organicStatus: "Pending"
+            // ---------------------------------------------
+            // SELECTED LABORATORY
+            // ---------------------------------------------
+
+            laboratoryID:
+                laboratory.laboratoryID,
+
+            laboratoryName:
+                laboratory.fullName,
+
+            // ---------------------------------------------
+            // INITIAL STATUS
+            // ---------------------------------------------
+
+            organicStatus:
+                "Pending"
 
         });
 
         await newProduct.save();
 
         // =====================================================
-        // MongoDB _id becomes Blockchain ProductID
+        // PRODUCT ID
         // =====================================================
 
-        const productID = newProduct._id.toString();
-
-        try {
-
-            const connection = await getContract();
-
-            gateway = connection.gateway;
-
-            const contract = connection.contract;
-
-            // =====================================================
-            // Store Product on Blockchain
-            // =====================================================
-
-            await contract.submitTransaction(
-
-                "RegisterProduct",
-
-                productID,
-                productName,
-                category,
-                producer._id.toString(),
-                producer.farmLocation,
-                harvestDate
-
-            );
-
-        }
-        catch (fabricError) {
-
-            // Rollback MongoDB
-
-            await Product.findByIdAndDelete(newProduct._id);
-
-            throw fabricError;
-        }
+        const productID =
+            newProduct._id.toString();
 
         // =====================================================
-        // Success
+        // SUCCESS RESPONSE
         // =====================================================
 
         return res.status(201).json({
 
             success: true,
 
-            message: "Product registered successfully.",
+            message:
+                "Product registered successfully. Waiting for laboratory verification.",
 
             data: {
 
@@ -143,11 +193,29 @@ exports.registerProduct = async (req, res) => {
 
                 productName,
 
-                producerID: producer._id.toString(),
+                category,
 
-                producerName: producer.fullName,
+                producerID:
+                    producer._id.toString(),
 
-                organicStatus: "Pending"
+                producerName:
+                    producer.fullName,
+
+                farmLocation:
+                    producer.farmLocation,
+
+                laboratoryID:
+                    laboratory.laboratoryID,
+
+                laboratoryName:
+                    laboratory.fullName,
+
+                harvestDate,
+
+                description,
+
+                organicStatus:
+                    "Pending"
 
             }
 
@@ -156,7 +224,10 @@ exports.registerProduct = async (req, res) => {
     }
     catch (err) {
 
-        console.error(err);
+        console.error(
+            "Register Product Error:",
+            err
+        );
 
         return res.status(500).json({
 
@@ -167,25 +238,26 @@ exports.registerProduct = async (req, res) => {
         });
 
     }
-    finally {
-
-        if (gateway) {
-            gateway.close();
-        }
-
-    }
 
 };
 
+
 // =====================================================
-// REQUEST LAB VERIFICATION
+// REQUEST LABORATORY VERIFICATION
 // =====================================================
 
 exports.requestVerification = async (req, res) => {
 
     try {
 
-        const product = await Product.findById(req.params.id);
+        const { productId } = req.params;
+
+        // =====================================================
+        // FIND PRODUCT
+        // =====================================================
+
+        const product =
+            await Product.findById(productId);
 
         if (!product) {
 
@@ -199,22 +271,131 @@ exports.requestVerification = async (req, res) => {
 
         }
 
-        product.organicStatus = "Verification Requested";
+        // =====================================================
+        // CHECK CURRENT STATUS
+        // =====================================================
+
+        if (product.organicStatus !== "Pending") {
+
+            return res.status(400).json({
+
+                success: false,
+
+                message:
+                    `Product cannot request verification because its current status is ${product.organicStatus}.`
+
+            });
+
+        }
+
+        // =====================================================
+        // CHECK LABORATORY ASSIGNMENT
+        // =====================================================
+
+        if (
+            !product.laboratoryID ||
+            product.laboratoryID.trim() === ""
+        ) {
+
+            return res.status(400).json({
+
+                success: false,
+
+                message:
+                    "No laboratory has been assigned to this product."
+
+            });
+
+        }
+
+        // =====================================================
+        // VERIFY ASSIGNED LABORATORY STILL EXISTS
+        // =====================================================
+
+        const laboratory =
+            await Laboratory.findOne({
+                laboratoryID:
+                    product.laboratoryID
+            });
+
+        if (!laboratory) {
+
+            return res.status(404).json({
+
+                success: false,
+
+                message:
+                    "The assigned laboratory could not be found."
+
+            });
+
+        }
+
+        // =====================================================
+        // VERIFY LABORATORY IS STILL APPROVED
+        // =====================================================
+
+        if (laboratory.approvalStatus !== "Approved") {
+
+            return res.status(403).json({
+
+                success: false,
+
+                message:
+                    "The assigned laboratory is no longer approved."
+
+            });
+
+        }
+
+        // =====================================================
+        // UPDATE STATUS
+        // =====================================================
+
+        product.organicStatus =
+            "Verification Requested";
 
         await product.save();
+
+        // =====================================================
+        // SUCCESS
+        // =====================================================
 
         return res.status(200).json({
 
             success: true,
 
-            message: "Verification request sent successfully.",
+            message:
+                "Laboratory verification requested successfully.",
 
-            data: product
+            data: {
+
+                productID:
+                    product._id.toString(),
+
+                productName:
+                    product.productName,
+
+                laboratoryID:
+                    product.laboratoryID,
+
+                laboratoryName:
+                    product.laboratoryName,
+
+                organicStatus:
+                    product.organicStatus
+
+            }
 
         });
 
     }
     catch (err) {
+
+        console.error(
+            "Request Verification Error:",
+            err
+        );
 
         return res.status(500).json({
 
@@ -228,15 +409,19 @@ exports.requestVerification = async (req, res) => {
 
 };
 
+
 // =====================================================
 // GET ALL PRODUCTS
 // =====================================================
 
-exports.getProducts = async (req, res) => {
+exports.getAllProducts = async (req, res) => {
 
     try {
 
-        const products = await Product.find();
+        const products =
+            await Product.find().sort({
+                createdAt: -1
+            });
 
         return res.status(200).json({
 
@@ -249,6 +434,11 @@ exports.getProducts = async (req, res) => {
     }
     catch (err) {
 
+        console.error(
+            "Get All Products Error:",
+            err
+        );
+
         return res.status(500).json({
 
             success: false,
@@ -261,6 +451,7 @@ exports.getProducts = async (req, res) => {
 
 };
 
+
 // =====================================================
 // GET PRODUCT BY ID
 // =====================================================
@@ -269,7 +460,10 @@ exports.getProductById = async (req, res) => {
 
     try {
 
-        const product = await Product.findById(req.params.id);
+        const { id } = req.params;
+
+        const product =
+            await Product.findById(id);
 
         if (!product) {
 
@@ -294,69 +488,11 @@ exports.getProductById = async (req, res) => {
     }
     catch (err) {
 
-        return res.status(500).json({
-
-            success: false,
-
-            message: err.message
-
-        });
-
-    }
-
-};
-
-// =====================================================
-// DELETE PRODUCT (Temporary)
-// =====================================================
-
-exports.deleteProduct = async (req, res) => {
-
-    let gateway;
-
-    try {
-
-        const product = await Product.findById(req.params.id);
-
-        if (!product) {
-
-            return res.status(404).json({
-
-                success: false,
-
-                message: "Product not found."
-
-            });
-
-        }
-
-        const connection = await getContract();
-
-        gateway = connection.gateway;
-
-        const contract = connection.contract;
-
-        await contract.submitTransaction(
-
-            "DeleteProduct",
-
-            product._id.toString()
-
+        console.error(
+            "Get Product Error:",
+            err
         );
 
-        await Product.findByIdAndDelete(product._id);
-
-        return res.status(200).json({
-
-            success: true,
-
-            message: "Product deleted successfully."
-
-        });
-
-    }
-    catch (err) {
-
         return res.status(500).json({
 
             success: false,
@@ -364,13 +500,6 @@ exports.deleteProduct = async (req, res) => {
             message: err.message
 
         });
-
-    }
-    finally {
-
-        if (gateway) {
-            gateway.close();
-        }
 
     }
 

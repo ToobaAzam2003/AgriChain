@@ -44,6 +44,30 @@ exports.registerProducer = async (req, res) => {
         }
 
         // =====================================================
+        // VALIDATE EMAIL FORMAT
+        // =====================================================        
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(email.trim())) {
+            return res.status(400).json({
+            success: false,
+            message: "Please enter a valid email address."
+            });
+        }
+
+        // =====================================================
+        // VALIDATE PAKISTANI CONTACT NUMBER
+        // =====================================================
+        const phoneRegex = /^(03\d{9}|\+923\d{9})$/;
+
+        if (!phoneRegex.test(contactNumber.trim())) {
+            return res.status(400).json({
+            success: false,
+            message: "Please enter a valid Pakistani contact number."
+            });
+        }
+
+        // =====================================================
         // Check existing email
         // =====================================================
 
@@ -78,39 +102,7 @@ exports.registerProducer = async (req, res) => {
 
         await newProducer.save();
 
-        // =====================================================
-        // MongoDB _id becomes Blockchain ProducerID
-        // =====================================================
-
         const producerID = newProducer._id.toString();
-
-        try {
-
-            const connection = await getContract();
-
-            gateway = connection.gateway;
-            const contract = connection.contract;
-
-            // =====================================================
-            // Store ONLY producer details on blockchain
-            // =====================================================
-
-            await contract.submitTransaction(
-                "RegisterProducer",
-                producerID,
-                fullName,
-                farmLicenseNumber,
-                farmLocation,
-                contactNumber
-            );
-
-        } catch (fabricError) {
-
-            // Rollback MongoDB if blockchain transaction fails
-            await Producer.findByIdAndDelete(newProducer._id);
-
-            throw fabricError;
-        }
 
         // =====================================================
         // Success

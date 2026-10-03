@@ -1,5 +1,9 @@
 class ApiConstants {
-  static const String baseUrl = "http://localhost:3000";
+
+    static const String baseUrl =
+    "https://acdbentity-sequences-integer-kenny.trycloudflare.com"; //for public connection
+  //static const String baseUrl = "http://localhost:3000";
+  //static const String baseUrl = "http://192.168.137.235:3000"; //take internet from same device on both laptop and mobile 
   ////static const String baseUrl = "http://10.0.2.2:3000";
   ///
   // Producer
@@ -7,12 +11,21 @@ class ApiConstants {
   static const String producerLogin = "$baseUrl/producer/login";
 
   // Laboratory
-  static const String laboratoryRegister = "$baseUrl/laboratory/register";
-  static const String laboratoryLogin = "$baseUrl/laboratory/login";
-  static const String laboratoryVerificationRequests =
-      '$baseUrl/laboratory/verification-requests';
+static const String laboratoryRegister = "$baseUrl/laboratory/register";
+static const String laboratoryLogin = "$baseUrl/laboratory/login";
+static const String approvedLaboratories =
+    "$baseUrl/laboratory/approved";
+static const String laboratoryVerificationRequests =
+    '$baseUrl/laboratory/verification-requests';
+static const String laboratoryVerifiedProducts =
+    '$baseUrl/laboratory/verified-products';
 
-  static const String verifyProduct = '$baseUrl/laboratory/verify';
+static const String uploadLabReport =
+    "$baseUrl/laboratory/report";
+static const String getLabReport =
+    "$baseUrl/laboratory/report";
+
+static const String verifyProduct = '$baseUrl/laboratory/verify';
 
   // Admin
   static const String adminLogin = "$baseUrl/admin/login";

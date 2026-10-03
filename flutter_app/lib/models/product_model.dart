@@ -30,6 +30,48 @@ class Product {
     this.testResult = '',
     this.labRemarks = '',
     this.certificationDate = '',
-    required this.blockchainHash,
+    this.blockchainHash = '',
   });
+
+  // =====================================================
+  // Convert API JSON → Product object
+  // =====================================================
+
+  factory Product.fromJson(Map<String, dynamic> json) {
+    return Product(
+      id: json['_id']?.toString() ??
+          json['id']?.toString() ??
+          '',
+
+      productName: json['productName']?.toString() ?? '',
+
+      category: json['category']?.toString() ?? '',
+
+      producerID: json['producerID']?.toString() ?? '',
+
+      producerName: json['producerName']?.toString() ?? '',
+
+      farmLocation: json['farmLocation']?.toString() ?? '',
+
+      harvestDate: json['harvestDate']?.toString() ?? '',
+
+      description: json['description']?.toString() ?? '',
+
+      organicStatus: json['organicStatus']?.toString() ?? 'Pending',
+
+      laboratoryID: json['laboratoryID']?.toString() ?? '',
+
+      laboratoryName: json['laboratoryName']?.toString() ?? '',
+
+      testResult: json['testResult']?.toString() ?? '',
+
+      labRemarks: json['labRemarks']?.toString() ?? '',
+
+      certificationDate:
+          json['certificationDate']?.toString() ?? '',
+
+      blockchainHash:
+          json['blockchainHash']?.toString() ?? '',
+    );
+  }
 }

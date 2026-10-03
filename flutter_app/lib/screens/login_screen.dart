@@ -88,11 +88,16 @@ class _LoginScreenState extends State<LoginScreen> {
     required IconData icon,
     required TextEditingController controller,
     bool isPassword = false,
+    String? hintText,
+    String? helperText, 
   }) {
     return TextField(
       controller: controller,
       obscureText: isPassword,
-      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
+      keyboardType: label == 'Email Address'
+        ? TextInputType.emailAddress
+        : TextInputType.text,
+      decoration: InputDecoration(labelText: label, hintText: hintText, helperText: helperText, prefixIcon: Icon(icon)),
     );
   }
 
@@ -136,6 +141,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       label: 'Email Address',
                       icon: Icons.email,
                       controller: emailController,
+                      hintText: 'example@gmail.com',
+                      helperText: 'Enter the email used during registration',
                     ),
 
                     const SizedBox(height: 18),

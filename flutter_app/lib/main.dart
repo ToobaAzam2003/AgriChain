@@ -1,3 +1,6 @@
+//flutter run -d web-server
+//Admin@agrichain.com
+//admin123
 import 'package:flutter/material.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';

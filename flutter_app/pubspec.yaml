@@ -31,7 +31,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-
   google_fonts: ^8.1.0
   http: ^1.2.2
 
@@ -40,10 +39,23 @@ dependencies:
   cupertino_icons: ^1.0.8
   mobile_scanner: ^7.4.2
   qr_flutter: ^4.1.0
+  file_picker: ^10.3.3
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  http_parser: ^4.1.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.4
+
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "Logo.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "Logo.png"
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

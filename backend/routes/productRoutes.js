@@ -36,7 +36,7 @@ router.post(
 // REQUEST LAB VERIFICATION
 // =====================================================
 router.put(
-    "/request-verification/:id",
+    "/request-verification/:productId",
     productController.requestVerification
 );
 
@@ -46,7 +46,7 @@ router.put(
 
 router.get(
     '/all',
-    productController.getProducts
+    productController.getAllProducts
 );
 
 // =====================================================

@@ -89,13 +89,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required IconData icon,
     required TextEditingController controller,
     bool isPassword = false,
+    String? hintText,
+    String? helperText,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: TextField(
         controller: controller,
-        obscureText: isPassword,
-        decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
+        obscureText: isPassword,keyboardType: label == 'Email Address'
+          ? TextInputType.emailAddress
+          : label == 'Contact Number'
+              ? TextInputType.phone
+              : TextInputType.text,
+        decoration: InputDecoration(labelText: label,  hintText: hintText, helperText: helperText,prefixIcon: Icon(icon)),
       ),
     );
   }
@@ -168,6 +174,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       label: 'Email Address',
                       icon: Icons.email,
                       controller: emailController,
+                      hintText: 'example@gmail.com',
+                      helperText: 'Enter a valid email address',
                     ),
 
                     inputField(
@@ -196,6 +204,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         label: 'Contact Number',
                         icon: Icons.phone,
                         controller: contactController,
+                        hintText: '03001234567',
+                        helperText: 'Format: 03001234567 or +923001234567',
                       ),
 
                     const SizedBox(height: 8),

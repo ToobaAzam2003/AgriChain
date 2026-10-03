@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
+
+import '../models/laboratory_model.dart';
+import '../services/laboratory_service.dart';
 import '../services/product_service.dart';
 
 class AddProductScreen extends StatefulWidget {
   final Map<String, dynamic> userData;
 
-  const AddProductScreen({super.key, required this.userData});
+  const AddProductScreen({
+    super.key,
+    required this.userData,
+  });
 
   @override
-  State<AddProductScreen> createState() => _AddProductScreenState();
+  State<AddProductScreen> createState() =>
+      _AddProductScreenState();
 }
 
 class _AddProductScreenState extends State<AddProductScreen> {
@@ -19,17 +26,64 @@ class _AddProductScreenState extends State<AddProductScreen> {
 
   bool isLoading = false;
 
-  String selectedCategory = "Organic Farming";
+  bool isLoadingLaboratories = true;
+
+  String? selectedLaboratoryID;
+
+  String selectedCategory = "Honey";
+
+  List<Laboratory> laboratories = [];
 
   final List<String> categories = [
-    "Organic Farming",
-
-    "Natural Farming",
-
-    "Hydroponic Farming",
-
-    "Greenhouse Farming",
+   "Honey",
+   "Milk",
+    "Wheat",
+    "Rice",
+    "Eggs",
   ];
+
+  // =====================================================
+  // Initialize Screen
+  // =====================================================
+
+  @override
+  void initState() {
+    super.initState();
+
+    loadApprovedLaboratories();
+  }
+
+  // =====================================================
+  // Load Approved Laboratories
+  // =====================================================
+
+  Future<void> loadApprovedLaboratories() async {
+    try {
+      final result =
+          await LaboratoryService.getApprovedLaboratories();
+
+      if (!mounted) return;
+
+      setState(() {
+        laboratories = result;
+        isLoadingLaboratories = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoadingLaboratories = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Failed to load laboratories: $e',
+          ),
+        ),
+      );
+    }
+  }
 
   // =====================================================
   // Pick Harvest Date
@@ -38,11 +92,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
   Future<void> pickDate() async {
     DateTime? pickedDate = await showDatePicker(
       context: context,
-
       initialDate: DateTime.now(),
-
       firstDate: DateTime(2020),
-
       lastDate: DateTime.now(),
     );
 
@@ -57,30 +108,74 @@ class _AddProductScreenState extends State<AddProductScreen> {
   // =====================================================
 
   Future<void> addProduct() async {
-    if (productNameController.text.isEmpty ||
-        productionDateController.text.isEmpty ||
-        descriptionController.text.isEmpty) {
+    if (productNameController.text.trim().isEmpty ||
+        productionDateController.text.trim().isEmpty ||
+        descriptionController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill all required fields.")),
+        const SnackBar(
+          content: Text(
+            "Please fill all required fields.",
+          ),
+        ),
       );
+
       return;
     }
 
-    // ===========================
-    // DEBUG
-    // ===========================
+    // ===================================================
+    // Validate Laboratory Selection
+    // ===================================================
+
+    if (selectedLaboratoryID == null ||
+        selectedLaboratoryID!.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Please select a laboratory.",
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    // ===================================================
+    // Debug
+    // ===================================================
+
     debugPrint("========== USER DATA ==========");
     debugPrint(widget.userData.toString());
 
-    debugPrint("Producer id: ${widget.userData["id"]}");
-    debugPrint("Producer _id: ${widget.userData["_id"]}");
+    debugPrint(
+      "Producer ID: ${widget.userData["producerID"]}",
+    );
+
+    debugPrint(
+      "Selected Laboratory ID: $selectedLaboratoryID",
+    );
+
+    // ===================================================
+    // Product Data
+    // ===================================================
 
     final product = {
-      "productName": productNameController.text,
-      "category": selectedCategory,
-      "producerID": widget.userData["producerID"], // We'll verify this
-      "harvestDate": productionDateController.text,
-      "description": descriptionController.text,
+      "productName":
+          productNameController.text.trim(),
+
+      "category":
+          selectedCategory,
+
+      "producerID":
+          widget.userData["producerID"],
+
+      "laboratoryID":
+          selectedLaboratoryID,
+
+      "harvestDate":
+          productionDateController.text.trim(),
+
+      "description":
+          descriptionController.text.trim(),
     };
 
     debugPrint("========== PRODUCT ==========");
@@ -96,14 +191,22 @@ class _AddProductScreenState extends State<AddProductScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Product registered successfully.")),
+        const SnackBar(
+          content: Text(
+            "Product registered successfully.",
+          ),
+        ),
       );
 
       Navigator.pop(context);
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -119,165 +222,247 @@ class _AddProductScreenState extends State<AddProductScreen> {
 
   Widget inputField(
     String label,
-
     TextEditingController controller,
-
     IconData icon, {
-
     bool readOnly = false,
-
     VoidCallback? onTap,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
-
       child: TextField(
         controller: controller,
-
         readOnly: readOnly,
-
         onTap: onTap,
-
         decoration: InputDecoration(
           labelText: label,
-
           prefixIcon: Icon(icon),
-
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       ),
     );
   }
 
+  // =====================================================
+  // Laboratory Dropdown
+  // =====================================================
+
+  Widget laboratoryDropdown() {
+    if (isLoadingLaboratories) {
+      return const Padding(
+        padding: EdgeInsets.only(bottom: 20),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: "Laboratory",
+            prefixIcon: Icon(Icons.science),
+            border: OutlineInputBorder(),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                ),
+              ),
+              SizedBox(width: 12),
+              Text("Loading approved laboratories..."),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (laboratories.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 20),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: "Laboratory",
+            prefixIcon: const Icon(Icons.science),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: const Text(
+            "No approved laboratories available.",
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: DropdownButtonFormField<String>(
+        value: selectedLaboratoryID,
+        decoration: InputDecoration(
+          labelText: "Select Laboratory",
+          prefixIcon: const Icon(Icons.science),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        items: laboratories.map((laboratory) {
+          return DropdownMenuItem<String>(
+            value: laboratory.laboratoryID,
+            child: Text(
+              laboratory.fullName,
+            ),
+          );
+        }).toList(),
+        onChanged: isLoading
+            ? null
+            : (value) {
+                setState(() {
+                  selectedLaboratoryID = value;
+                });
+              },
+      ),
+    );
+  }
+
+  // =====================================================
+  // Dispose
+  // =====================================================
+
   @override
   void dispose() {
     productNameController.dispose();
-
     descriptionController.dispose();
-
     productionDateController.dispose();
 
     super.dispose();
   }
 
+  // =====================================================
+  // Build
+  // =====================================================
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Register Product")),
-
+      appBar: AppBar(
+        title: const Text("Register Product"),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-
         child: Card(
           elevation: 4,
-
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-
           child: Padding(
             padding: const EdgeInsets.all(20),
-
             child: Column(
               children: [
-                const Icon(Icons.eco, size: 70, color: Colors.green),
+                const Icon(
+                  Icons.eco,
+                  size: 70,
+                  color: Colors.green,
+                ),
 
                 const SizedBox(height: 12),
 
                 const Text(
                   "Register Organic Product",
-
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
 
                 const SizedBox(height: 24),
 
                 inputField(
                   "Product Name",
-
                   productNameController,
-
                   Icons.inventory,
                 ),
 
                 inputField(
                   "Product Description",
-
                   descriptionController,
-
                   Icons.description,
                 ),
 
                 inputField(
                   "Harvest Date",
-
                   productionDateController,
-
                   Icons.date_range,
-
                   readOnly: true,
-
                   onTap: pickDate,
                 ),
 
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-
+                  padding: const EdgeInsets.only(
+                    bottom: 20,
+                  ),
                   child: DropdownButtonFormField<String>(
                     value: selectedCategory,
-
                     decoration: InputDecoration(
                       labelText: "Category",
-
-                      prefixIcon: const Icon(Icons.category),
-
+                      prefixIcon:
+                          const Icon(Icons.category),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius:
+                            BorderRadius.circular(12),
                       ),
                     ),
-
                     items: categories.map((category) {
-                      return DropdownMenuItem(
+                      return DropdownMenuItem<String>(
                         value: category,
-
                         child: Text(category),
                       );
                     }).toList(),
-
-                    onChanged: (value) {
-                      setState(() {
-                        selectedCategory = value!;
-                      });
-                    },
+                    onChanged: isLoading
+                        ? null
+                        : (value) {
+                            setState(() {
+                              selectedCategory =
+                                  value!;
+                            });
+                          },
                   ),
                 ),
 
+                // =================================================
+                // Laboratory Selection
+                // =================================================
+
+                laboratoryDropdown(),
+
+                const SizedBox(height: 4),
+
                 SizedBox(
                   width: double.infinity,
-
                   height: 50,
-
                   child: ElevatedButton.icon(
-                    onPressed: isLoading ? null : addProduct,
-
+                    onPressed:
+                        isLoading ||
+                                isLoadingLaboratories ||
+                                laboratories.isEmpty
+                            ? null
+                            : addProduct,
                     icon: isLoading
                         ? const SizedBox(
                             width: 18,
-
                             height: 18,
-
-                            child: CircularProgressIndicator(
+                            child:
+                                CircularProgressIndicator(
                               strokeWidth: 2,
-
                               color: Colors.white,
                             ),
                           )
                         : const Icon(Icons.add),
-
                     label: Text(
-                      isLoading ? "Submitting..." : "Register Product",
-
-                      style: const TextStyle(fontSize: 18),
+                      isLoading
+                          ? "Submitting..."
+                          : "Register Product",
+                      style: const TextStyle(
+                        fontSize: 18,
+                      ),
                     ),
                   ),
                 ),

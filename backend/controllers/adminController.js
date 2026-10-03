@@ -4,6 +4,12 @@ const Producer = require('../models/Producer');
 const Laboratory = require('../models/Laboratory');
 const Product = require('../models/Product');
 
+const {
+    getOrg2Contract
+} = require('../gateway/fabricGatewayOrg2');
+
+const { getContract } = require('../gateway/fabricGateway');
+
 // ======================================================
 // ADMIN LOGIN
 // ======================================================
@@ -169,17 +175,15 @@ exports.getAllProducts = async (req, res) => {
 
 exports.approveProducer = async (req, res) => {
 
+    let gateway;
+
     try {
 
-        const producer = await Producer.findByIdAndUpdate(
-            req.params.id,
-            {
-                approvalStatus: "Approved"
-            },
-            {
-                new: true
-            }
-        );
+        // =====================================================
+        // Find producer in MongoDB
+        // =====================================================
+
+        const producer = await Producer.findById(req.params.id);
 
         if (!producer) {
             return res.status(404).json({
@@ -188,21 +192,106 @@ exports.approveProducer = async (req, res) => {
             });
         }
 
+        // =====================================================
+        // Check if already approved
+        // =====================================================
+
+        if (producer.approvalStatus === "Approved") {
+            return res.status(400).json({
+                success: false,
+                message: "Producer is already approved."
+            });
+        }
+
+        // =====================================================
+        // Connect to Org1 Fabric
+        // =====================================================
+
+        const connection = await getContract();
+
+        gateway = connection.gateway;
+        const contract = connection.contract;
+
+        // =====================================================
+        // Check whether producer already exists on Fabric
+        // =====================================================
+
+        let producerExists = false;
+
+        try {
+
+            await contract.evaluateTransaction(
+                "ReadProducer",
+                producer._id.toString()
+            );
+
+            producerExists = true;
+
+        } catch (error) {
+
+            producerExists = false;
+        }
+
+        // =====================================================
+        // Register producer on Fabric
+        // =====================================================
+
+        if (!producerExists) {
+
+            await contract.submitTransaction(
+                "RegisterProducer",
+                producer._id.toString(),
+                producer.fullName,
+                producer.farmLicenseNumber,
+                producer.farmLocation,
+                producer.contactNumber
+            );
+
+            console.log(
+                `Producer ${producer._id} registered on Fabric.`
+            );
+
+        } else {
+
+            console.log(
+                `Producer ${producer._id} already exists on Fabric.`
+            );
+        }
+
+        // =====================================================
+        // Update MongoDB ONLY after Fabric succeeds
+        // =====================================================
+
+        producer.approvalStatus = "Approved";
+
+        await producer.save();
+
+        // =====================================================
+        // Success
+        // =====================================================
+
         return res.status(200).json({
             success: true,
-            message: "Producer approved successfully.",
+            message: "Producer approved and registered on blockchain successfully.",
             data: producer
         });
 
     } catch (err) {
 
+        console.error("Approve Producer Error:", err);
+
         return res.status(500).json({
             success: false,
-            message: err.message
+            message: "Producer approval failed. MongoDB approval status was not changed.",
+            error: err.message
         });
 
-    }
+    } finally {
 
+        if (gateway) {
+            gateway.close();
+        }
+    }
 };
 
 // ======================================================
@@ -253,16 +342,16 @@ exports.rejectProducer = async (req, res) => {
 
 exports.approveLaboratory = async (req, res) => {
 
+    let gateway;
+
     try {
 
-        const laboratory = await Laboratory.findByIdAndUpdate(
-            req.params.id,
-            {
-                approvalStatus: "Approved"
-            },
-            {
-                new: true
-            }
+        // --------------------------------------------------
+        // 1. Find laboratory in MongoDB
+        // --------------------------------------------------
+
+        const laboratory = await Laboratory.findById(
+            req.params.id
         );
 
         if (!laboratory) {
@@ -272,18 +361,111 @@ exports.approveLaboratory = async (req, res) => {
             });
         }
 
+        // --------------------------------------------------
+        // 2. Prevent approving an already approved lab
+        // --------------------------------------------------
+
+        if (laboratory.approvalStatus === "Approved") {
+            return res.status(400).json({
+                success: false,
+                message: "Laboratory is already approved."
+            });
+        }
+
+        // --------------------------------------------------
+        // 3. Connect to Org2 Fabric
+        // --------------------------------------------------
+
+        const result = await getOrg2Contract();
+
+        gateway = result.gateway;
+        const contract = result.contract;
+
+        // --------------------------------------------------
+        // 4. Check whether laboratory already exists on
+        //    the Fabric ledger
+        // --------------------------------------------------
+
+        let laboratoryExists = false;
+
+        try {
+
+            await contract.evaluateTransaction(
+                'ReadLaboratory',
+                laboratory.laboratoryID
+            );
+
+            laboratoryExists = true;
+
+        } catch (error) {
+
+            // ReadLaboratory throws an error when the record
+            // does not exist. That is expected here.
+            laboratoryExists = false;
+        }
+
+        // --------------------------------------------------
+        // 5. Register laboratory on Fabric if needed
+        // --------------------------------------------------
+
+        if (!laboratoryExists) {
+
+            await contract.submitTransaction(
+                'RegisterLaboratory',
+                laboratory.laboratoryID,
+                laboratory.fullName,
+                laboratory.labAccreditationNumber,
+                laboratory.labLocation,
+                laboratory.contactNumber
+            );
+
+            console.log(
+                `Laboratory ${laboratory.laboratoryID} registered on Fabric.`
+            );
+
+        } else {
+
+            console.log(
+                `Laboratory ${laboratory.laboratoryID} already exists on Fabric.`
+            );
+        }
+
+        // --------------------------------------------------
+        // 6. Only mark MongoDB as Approved after Fabric
+        //    registration succeeds
+        // --------------------------------------------------
+
+        laboratory.approvalStatus = "Approved";
+
+        await laboratory.save();
+
+        // --------------------------------------------------
+        // 7. Send successful response
+        // --------------------------------------------------
+
         return res.status(200).json({
             success: true,
-            message: "Laboratory approved successfully.",
+            message: "Laboratory approved and registered on blockchain successfully.",
             data: laboratory
         });
 
     } catch (err) {
 
+        console.error(
+            "Approve Laboratory Error:",
+            err
+        );
+
         return res.status(500).json({
             success: false,
             message: err.message
         });
+
+    } finally {
+
+        if (gateway) {
+            gateway.close();
+        }
 
     }
 

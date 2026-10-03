@@ -132,9 +132,12 @@ class ProductTraceabilityScreen extends StatelessWidget {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final blockchainRecorded = product.blockchainHash.trim().isNotEmpty;
+ @override
+Widget build(BuildContext context) {
+  final blockchainRecorded =
+      (product.organicStatus == 'Certified' ||
+      product.organicStatus == 'Rejected') &&
+      product.blockchainHash.trim().isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -233,8 +236,7 @@ class ProductTraceabilityScreen extends StatelessWidget {
               icon: Icons.account_tree,
               title: 'Blockchain Record',
               description: blockchainRecorded
-                  ? 'Blockchain reference: '
-                        '${product.blockchainHash}'
+                  ? 'Blockchain transaction: ${product.blockchainHash}'
                   : 'Blockchain confirmation is currently pending.',
               completed: blockchainRecorded,
               isLast: false,
