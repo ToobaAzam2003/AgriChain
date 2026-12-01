@@ -52,6 +52,7 @@ router.get(
 // =====================================================
 // GET PRODUCT BY ID
 // =====================================================
+router.use(require('./consumerFeedbackRoutes'));
 
 router.get(
     '/:id',

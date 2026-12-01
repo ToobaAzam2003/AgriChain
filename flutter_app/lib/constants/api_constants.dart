@@ -1,9 +1,9 @@
 class ApiConstants {
 
-    static const String baseUrl =
-    "https://acdbentity-sequences-integer-kenny.trycloudflare.com"; //for public connection
-  //static const String baseUrl = "http://localhost:3000";
-  //static const String baseUrl = "http://192.168.137.235:3000"; //take internet from same device on both laptop and mobile 
+
+  //static const String baseUrl = 'https://lottery-engineering-minor-bali.trycloudflare.com'; //for public connection
+  static const String baseUrl = "http://localhost:3000";
+  //static const String baseUrl = "http://10.71.74.14:3000"; //take internet from same device on both laptop and mobile
   ////static const String baseUrl = "http://10.0.2.2:3000";
   ///
   // Producer

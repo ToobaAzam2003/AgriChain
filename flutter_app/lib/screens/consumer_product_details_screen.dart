@@ -1,27 +1,16 @@
 import 'package:flutter/material.dart';
+
 import '../models/product_model.dart';
+import 'consumer_feedback_section.dart';
 import 'product_traceability_screen.dart';
 
 class ConsumerProductDetailsScreen extends StatelessWidget {
   final Product product;
 
-  const ConsumerProductDetailsScreen({super.key, required this.product});
-
-  Color statusColor(String status) {
-    switch (status) {
-      case "Certified":
-        return Colors.green;
-
-      case "Rejected":
-        return Colors.red;
-
-      case "Verification Requested":
-        return Colors.orange;
-
-      default:
-        return Colors.blueGrey;
-    }
-  }
+  const ConsumerProductDetailsScreen({
+    super.key,
+    required this.product,
+  });
 
   Widget detailRow(String title, String value, IconData icon) {
     return Padding(
@@ -30,11 +19,12 @@ class ConsumerProductDetailsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: Colors.green),
-
           const SizedBox(width: 12),
-
           Expanded(
-            child: Text("$title: $value", style: const TextStyle(fontSize: 16)),
+            child: Text(
+              '$title: $value',
+              style: const TextStyle(fontSize: 16),
+            ),
           ),
         ],
       ),
@@ -43,84 +33,66 @@ class ConsumerProductDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isCertified = product.organicStatus == "Certified";
+    final isCertified = product.organicStatus == 'Certified';
+    final verificationColor = isCertified ? Colors.green : Colors.orange;
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Product Verification")),
-
+      appBar: AppBar(title: const Text('Product Verification')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-
         child: Card(
           child: Padding(
             padding: const EdgeInsets.all(22),
-
             child: Column(
               children: [
                 Icon(
                   isCertified ? Icons.verified : Icons.warning,
-
                   size: 80,
-
-                  color: isCertified ? Colors.green : Colors.orange,
+                  color: verificationColor,
                 ),
-
                 const SizedBox(height: 16),
-
                 Text(
                   isCertified
-                      ? "Certified Organic Product"
+                      ? 'Certified Organic Product'
                       : product.organicStatus,
-
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 24,
-
                     fontWeight: FontWeight.bold,
-
-                    color: isCertified ? Colors.green : Colors.orange,
+                    color: verificationColor,
                   ),
                 ),
-
                 const Divider(height: 36),
 
-                detailRow("Product Name", product.productName, Icons.inventory),
-
-                detailRow("Category", product.category, Icons.category),
-
-                detailRow("Producer", product.producerName, Icons.person),
-
+                detailRow('Product Name', product.productName, Icons.inventory),
+                detailRow('Category', product.category, Icons.category),
+                detailRow('Producer', product.producerName, Icons.person),
                 detailRow(
-                  "Farm Location",
+                  'Farm Location',
                   product.farmLocation,
                   Icons.location_on,
                 ),
-
                 detailRow(
-                  "Harvest Date",
+                  'Harvest Date',
                   product.harvestDate,
                   Icons.calendar_month,
                 ),
-
                 detailRow(
-                  "Description",
+                  'Description',
                   product.description,
                   Icons.description,
                 ),
-
-                detailRow("Status", product.organicStatus, Icons.verified),
-
-                detailRow("Product ID", product.id, Icons.qr_code),
+                detailRow('Status', product.organicStatus, Icons.verified),
+                detailRow('Product ID', product.id, Icons.qr_code),
 
                 if (product.blockchainHash.isNotEmpty)
                   detailRow(
-                    "Blockchain Hash",
-
+                    'Blockchain Transaction ID',
                     product.blockchainHash,
-
                     Icons.account_tree,
                   ),
-                const SizedBox(height: 20),
 
+                const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   height: 50,
@@ -129,7 +101,7 @@ class ConsumerProductDetailsScreen extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) =>
+                          builder: (_) =>
                               ProductTraceabilityScreen(product: product),
                         ),
                       );
@@ -150,6 +122,12 @@ class ConsumerProductDetailsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
+
+                ConsumerFeedbackSection(
+                  key: ValueKey(product.id),
+                  productId: product.id,
+                  canSubmit: isCertified,
                 ),
               ],
             ),

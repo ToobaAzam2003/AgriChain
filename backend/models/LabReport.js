@@ -16,6 +16,8 @@ const labReportSchema = new mongoose.Schema(
             index: true
         },
 
+        // Original upload before verification;
+        // combined PDF after cover generation.
         fileName: {
             type: String,
             required: true
@@ -35,6 +37,31 @@ const labReportSchema = new mongoose.Schema(
             type: String,
             required: true,
             index: true
+        },
+
+        // Preserve the uploaded PDF unchanged.
+        originalFileName: {
+            type: String
+        },
+
+        originalFileData: {
+            type: Buffer
+        },
+
+        originalFileHash: {
+            type: String
+        },
+
+        coverCreatedAt: {
+            type: Date
+        },
+
+        coverDecision: {
+            type: String
+        },
+
+        coverRemarks: {
+            type: String
         },
 
         uploadedAt: {

@@ -3,13 +3,50 @@
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 const crypto = require('crypto');
+const { PDFDocument } = require('pdf-lib');
 
 const Laboratory = require('../models/Laboratory');
 const Product = require('../models/Product');
 const LabReport = require('../models/LabReport');
 
-const { getOrg2Contract } =
-    require('../gateway/fabricGatewayOrg2');
+const {
+    getOrg2Contract
+} = require('../gateway/fabricGatewayOrg2');
+
+// =====================================================
+// HELPERS
+// =====================================================
+
+function hash(bytes) {
+    return crypto
+        .createHash('sha256')
+        .update(bytes)
+        .digest('hex');
+}
+
+async function validatePDF(bytes) {
+    const document = await PDFDocument.load(bytes);
+
+    if (document.getPageCount() === 0) {
+        throw new Error('The PDF contains no pages.');
+    }
+
+    // Do not save or modify the uploaded PDF.
+}
+
+function laboratoryDetails(laboratory) {
+    return {
+        laboratoryID: laboratory.laboratoryID,
+        fullName: laboratory.fullName,
+        email: laboratory.email,
+        labAccreditationNumber:
+            laboratory.labAccreditationNumber,
+        labLocation: laboratory.labLocation,
+        contactNumber: laboratory.contactNumber,
+        approvalStatus: laboratory.approvalStatus,
+        role: 'Laboratory'
+    };
+}
 
 // =====================================================
 // REGISTER LABORATORY
@@ -26,17 +63,21 @@ exports.registerLaboratory = async (req, res) => {
             contactNumber
         } = req.body;
 
-        // =====================================================
-        // VALIDATION
-        // =====================================================
+        const fields = [
+            fullName,
+            email,
+            password,
+            labAccreditationNumber,
+            labLocation,
+            contactNumber
+        ];
 
         if (
-            !fullName ||
-            !email ||
-            !password ||
-            !labAccreditationNumber ||
-            !labLocation ||
-            !contactNumber
+            fields.some(
+                value =>
+                    typeof value !== 'string' ||
+                    value.trim() === ''
+            )
         ) {
             return res.status(400).json({
                 success: false,
@@ -44,24 +85,18 @@ exports.registerLaboratory = async (req, res) => {
             });
         }
 
-        // =====================================================
-        // VALIDATE EMAIL FORMAT
-        // =====================================================
+        const cleanEmail = email.trim().toLowerCase();
 
         const emailRegex =
             /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-        if (!emailRegex.test(email.trim())) {
+        if (!emailRegex.test(cleanEmail)) {
             return res.status(400).json({
                 success: false,
                 message:
                     'Please enter a valid email address.'
             });
         }
-
-        // =====================================================
-        // VALIDATE PAKISTANI CONTACT NUMBER
-        // =====================================================
 
         const phoneRegex =
             /^(03\d{9}|\+923\d{9})$/;
@@ -74,26 +109,16 @@ exports.registerLaboratory = async (req, res) => {
             });
         }
 
-        // =====================================================
-        // CHECK EXISTING EMAIL
-        // =====================================================
+        const existingEmail = await Laboratory.findOne({
+            email: cleanEmail
+        });
 
-        const existingLaboratory =
-            await Laboratory.findOne({
-                email: email.trim().toLowerCase()
-            });
-
-        if (existingLaboratory) {
+        if (existingEmail) {
             return res.status(400).json({
                 success: false,
-                message:
-                    'Email is already registered.'
+                message: 'Email is already registered.'
             });
         }
-
-        // =====================================================
-        // CHECK ACCREDITATION NUMBER
-        // =====================================================
 
         const existingAccreditation =
             await Laboratory.findOne({
@@ -109,86 +134,34 @@ exports.registerLaboratory = async (req, res) => {
             });
         }
 
-        // =====================================================
-        // HASH PASSWORD
-        // =====================================================
+        const passwordHash = await bcrypt.hash(
+            password,
+            10
+        );
 
-        const passwordHash =
-            await bcrypt.hash(password, 10);
-
-        // =====================================================
-        // CREATE LABORATORY ID
-        // =====================================================
-
-        const mongoID =
-            new mongoose.Types.ObjectId();
-
-        const laboratoryID =
-            mongoID.toString();
-
-        // =====================================================
-        // SAVE LABORATORY IN MONGODB
-        // =====================================================
+        const mongoID = new mongoose.Types.ObjectId();
 
         const laboratory = new Laboratory({
             _id: mongoID,
-
-            laboratoryID,
-
-            fullName:
-                fullName.trim(),
-
-            email:
-                email.trim().toLowerCase(),
-
+            laboratoryID: mongoID.toString(),
+            fullName: fullName.trim(),
+            email: cleanEmail,
             passwordHash,
-
             labAccreditationNumber:
                 labAccreditationNumber.trim(),
-
-            labLocation:
-                labLocation.trim(),
-
-            contactNumber:
-                contactNumber.trim(),
-
-            approvalStatus:
-                'Pending'
+            labLocation: labLocation.trim(),
+            contactNumber: contactNumber.trim(),
+            approvalStatus: 'Pending'
         });
 
         await laboratory.save();
 
         return res.status(201).json({
             success: true,
-
             message:
-                'Laboratory registration submitted successfully. Waiting for admin approval.',
-
-            data: {
-                laboratoryID:
-                    laboratory.laboratoryID,
-
-                fullName:
-                    laboratory.fullName,
-
-                email:
-                    laboratory.email,
-
-                labAccreditationNumber:
-                    laboratory.labAccreditationNumber,
-
-                labLocation:
-                    laboratory.labLocation,
-
-                contactNumber:
-                    laboratory.contactNumber,
-
-                approvalStatus:
-                    laboratory.approvalStatus,
-
-                role:
-                    'Laboratory'
-            }
+                'Laboratory registration submitted successfully. ' +
+                'Waiting for admin approval.',
+            data: laboratoryDetails(laboratory)
         });
 
     } catch (error) {
@@ -204,19 +177,20 @@ exports.registerLaboratory = async (req, res) => {
     }
 };
 
-
 // =====================================================
 // LOGIN LABORATORY
 // =====================================================
 
 exports.loginLaboratory = async (req, res) => {
     try {
-        const {
-            email,
-            password
-        } = req.body;
+        const { email, password } = req.body;
 
-        if (!email || !password) {
+        if (
+            typeof email !== 'string' ||
+            email.trim() === '' ||
+            typeof password !== 'string' ||
+            password === ''
+        ) {
             return res.status(400).json({
                 success: false,
                 message:
@@ -224,49 +198,39 @@ exports.loginLaboratory = async (req, res) => {
             });
         }
 
-        const laboratory =
-            await Laboratory.findOne({
-                email:
-                    email.trim().toLowerCase()
-            });
+        const laboratory = await Laboratory.findOne({
+            email: email.trim().toLowerCase()
+        });
 
         if (!laboratory) {
             return res.status(401).json({
                 success: false,
-                message:
-                    'Invalid email or password.'
+                message: 'Invalid email or password.'
             });
         }
 
-        const passwordMatched =
-            await bcrypt.compare(
-                password,
-                laboratory.passwordHash
-            );
+        const passwordMatched = await bcrypt.compare(
+            password,
+            laboratory.passwordHash
+        );
 
         if (!passwordMatched) {
             return res.status(401).json({
                 success: false,
-                message:
-                    'Invalid email or password.'
+                message: 'Invalid email or password.'
             });
         }
 
-        if (
-            laboratory.approvalStatus ===
-            'Pending'
-        ) {
+        if (laboratory.approvalStatus === 'Pending') {
             return res.status(403).json({
                 success: false,
                 message:
-                    'Your laboratory account is waiting for admin approval.'
+                    'Your laboratory account is waiting ' +
+                    'for admin approval.'
             });
         }
 
-        if (
-            laboratory.approvalStatus ===
-            'Rejected'
-        ) {
+        if (laboratory.approvalStatus !== 'Approved') {
             return res.status(403).json({
                 success: false,
                 message:
@@ -276,35 +240,8 @@ exports.loginLaboratory = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-
-            message:
-                'Laboratory login successful.',
-
-            data: {
-                laboratoryID:
-                    laboratory.laboratoryID,
-
-                fullName:
-                    laboratory.fullName,
-
-                email:
-                    laboratory.email,
-
-                labAccreditationNumber:
-                    laboratory.labAccreditationNumber,
-
-                labLocation:
-                    laboratory.labLocation,
-
-                contactNumber:
-                    laboratory.contactNumber,
-
-                approvalStatus:
-                    laboratory.approvalStatus,
-
-                role:
-                    'Laboratory'
-            }
+            message: 'Laboratory login successful.',
+            data: laboratoryDetails(laboratory)
         });
 
     } catch (error) {
@@ -315,12 +252,10 @@ exports.loginLaboratory = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message:
-                error.message
+            message: error.message
         });
     }
 };
-
 
 // =====================================================
 // GET APPROVED LABORATORIES
@@ -328,26 +263,20 @@ exports.loginLaboratory = async (req, res) => {
 
 exports.getApprovedLaboratories = async (req, res) => {
     try {
-        const laboratories =
-            await Laboratory.find({
-                approvalStatus:
-                    'Approved'
-            })
+        const laboratories = await Laboratory.find({
+            approvalStatus: 'Approved'
+        })
             .select(
-                'laboratoryID fullName labAccreditationNumber labLocation contactNumber'
+                'laboratoryID fullName ' +
+                'labAccreditationNumber labLocation contactNumber'
             )
-            .sort({
-                fullName: 1
-            });
+            .sort({ fullName: 1 });
 
         return res.status(200).json({
             success: true,
-
             message:
                 'Approved laboratories fetched successfully.',
-
-            data:
-                laboratories
+            data: laboratories
         });
 
     } catch (error) {
@@ -358,96 +287,62 @@ exports.getApprovedLaboratories = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message:
-                error.message
+            message: error.message
         });
     }
 };
 
-
 // =====================================================
-// GET PRODUCTS WAITING FOR THIS LABORATORY
+// GET VERIFICATION REQUESTS FOR THIS LABORATORY
 // =====================================================
 
 exports.getVerificationRequests = async (req, res) => {
     try {
-        const {
-            laboratoryID
-        } = req.query;
-
-        // =====================================================
-        // VALIDATE LABORATORY ID
-        // =====================================================
+        const { laboratoryID } = req.query;
 
         if (
-            !laboratoryID ||
+            typeof laboratoryID !== 'string' ||
             laboratoryID.trim() === ''
         ) {
             return res.status(400).json({
                 success: false,
-                message:
-                    'Laboratory ID is required.'
+                message: 'Laboratory ID is required.'
             });
         }
 
-        // =====================================================
-        // VERIFY LABORATORY EXISTS
-        // =====================================================
-
-        const laboratory =
-            await Laboratory.findOne({
-                laboratoryID:
-                    laboratoryID.trim()
-            });
+        const laboratory = await Laboratory.findOne({
+            laboratoryID: laboratoryID.trim()
+        });
 
         if (!laboratory) {
             return res.status(404).json({
                 success: false,
-                message:
-                    'Laboratory not found.'
+                message: 'Laboratory not found.'
             });
         }
 
-        // =====================================================
-        // VERIFY LABORATORY IS APPROVED
-        // =====================================================
-
-        if (
-            laboratory.approvalStatus !==
-            'Approved'
-        ) {
+        if (laboratory.approvalStatus !== 'Approved') {
             return res.status(403).json({
                 success: false,
                 message:
-                    'Only an approved laboratory can view verification requests.'
+                    'Only an approved laboratory ' +
+                    'can view verification requests.'
             });
         }
 
-        // =====================================================
-        // GET ONLY PRODUCTS ASSIGNED TO THIS LAB
-        // =====================================================
+        const products = await Product.find({
+            organicStatus: 'Verification Requested',
+            laboratoryID: laboratory.laboratoryID
+        }).sort({ updatedAt: -1 });
 
-        const products =
-            await Product.find({
-                organicStatus:
-                    'Verification Requested',
-
-                laboratoryID:
-                    laboratory.laboratoryID
-
-            }).sort({
-                updatedAt:
-                    -1
-            });
-
+        // Each product includes:
+        // _id       -> Product ID
+        // producerID -> Producer ID
         return res.status(200).json({
             success: true,
-
             message:
                 'Verification requests fetched successfully.',
-
-            data:
-                products
+            data: products
         });
 
     } catch (error) {
@@ -458,8 +353,7 @@ exports.getVerificationRequests = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message:
-                error.message
+            message: error.message
         });
     }
 };
@@ -470,86 +364,50 @@ exports.getVerificationRequests = async (req, res) => {
 
 exports.getVerifiedProducts = async (req, res) => {
     try {
-        const {
-            laboratoryID
-        } = req.query;
-
-        // =====================================================
-        // VALIDATE LABORATORY ID
-        // =====================================================
+        const { laboratoryID } = req.query;
 
         if (
-            !laboratoryID ||
+            typeof laboratoryID !== 'string' ||
             laboratoryID.trim() === ''
         ) {
             return res.status(400).json({
                 success: false,
-                message:
-                    'Laboratory ID is required.'
+                message: 'Laboratory ID is required.'
             });
         }
 
-        // =====================================================
-        // VERIFY LABORATORY EXISTS
-        // =====================================================
-
-        const laboratory =
-            await Laboratory.findOne({
-                laboratoryID:
-                    laboratoryID.trim()
-            });
+        const laboratory = await Laboratory.findOne({
+            laboratoryID: laboratoryID.trim()
+        });
 
         if (!laboratory) {
             return res.status(404).json({
                 success: false,
-                message:
-                    'Laboratory not found.'
+                message: 'Laboratory not found.'
             });
         }
 
-        // =====================================================
-        // VERIFY LABORATORY IS APPROVED
-        // =====================================================
-
-        if (
-            laboratory.approvalStatus !==
-            'Approved'
-        ) {
+        if (laboratory.approvalStatus !== 'Approved') {
             return res.status(403).json({
                 success: false,
                 message:
-                    'Only an approved laboratory can view verified products.'
+                    'Only an approved laboratory ' +
+                    'can view verified products.'
             });
         }
 
-        // =====================================================
-        // GET CERTIFIED + REJECTED PRODUCTS
-        // BELONGING TO THIS LABORATORY
-        // =====================================================
-
-        const products =
-            await Product.find({
-                laboratoryID:
-                    laboratory.laboratoryID,
-
-                organicStatus: {
-                    $in: [
-                        'Certified',
-                        'Rejected'
-                    ]
-                }
-            }).sort({
-                updatedAt: -1
-            });
+        const products = await Product.find({
+            laboratoryID: laboratory.laboratoryID,
+            organicStatus: {
+                $in: ['Certified', 'Rejected']
+            }
+        }).sort({ updatedAt: -1 });
 
         return res.status(200).json({
             success: true,
-
             message:
                 'Verified products fetched successfully.',
-
-            data:
-                products
+            data: products
         });
 
     } catch (error) {
@@ -560,76 +418,61 @@ exports.getVerifiedProducts = async (req, res) => {
 
         return res.status(500).json({
             success: false,
-            message:
-                error.message
+            message: error.message
         });
     }
 };
 
-
 // =====================================================
-// UPLOAD LABORATORY REPORT
+// UPLOAD LABORATORY PDF WITHOUT MODIFICATION
 // =====================================================
 
 exports.uploadLabReport = async (req, res) => {
     try {
-        const {
-            productId
-        } = req.params;
+        const { productId } = req.params;
+        const { laboratoryID } = req.body;
 
-        const {
-            laboratoryID
-        } = req.body;
-
-        // =====================================================
-        // VALIDATE LABORATORY ID
-        // =====================================================
+        if (!mongoose.isValidObjectId(productId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'A valid product ID is required.'
+            });
+        }
 
         if (
-            !laboratoryID ||
+            typeof laboratoryID !== 'string' ||
             laboratoryID.trim() === ''
         ) {
             return res.status(400).json({
                 success: false,
-                message:
-                    'Laboratory ID is required.'
-            });
-        }
-
-        // =====================================================
-        // VALIDATE PDF FILE
-        // =====================================================
-
-        if (!req.file) {
-            return res.status(400).json({
-                success: false,
-                message:
-                    'Please upload a PDF laboratory report.'
-            });
-        }
-
-        // =====================================================
-        // VERIFY LABORATORY
-        // =====================================================
-
-        const laboratory =
-            await Laboratory.findOne({
-                laboratoryID:
-                    laboratoryID.trim()
-            });
-
-        if (!laboratory) {
-            return res.status(404).json({
-                success: false,
-                message:
-                    'Laboratory not found.'
+                message: 'Laboratory ID is required.'
             });
         }
 
         if (
-            laboratory.approvalStatus !==
-            'Approved'
+            !req.file ||
+            !req.file.buffer ||
+            req.file.buffer.length === 0
         ) {
+            return res.status(400).json({
+                success: false,
+                message:
+                    'Please upload a non-empty PDF laboratory report.'
+            });
+        }
+
+        const laboratory = await Laboratory.findOne({
+            laboratoryID: laboratoryID.trim()
+        });
+
+        if (!laboratory) {
+            return res.status(404).json({
+                success: false,
+                message: 'Laboratory not found.'
+            });
+        }
+
+        if (laboratory.approvalStatus !== 'Approved') {
             return res.status(403).json({
                 success: false,
                 message:
@@ -637,24 +480,14 @@ exports.uploadLabReport = async (req, res) => {
             });
         }
 
-        // =====================================================
-        // VERIFY PRODUCT
-        // =====================================================
-
-        const product =
-            await Product.findById(productId);
+        const product = await Product.findById(productId);
 
         if (!product) {
             return res.status(404).json({
                 success: false,
-                message:
-                    'Product not found.'
+                message: 'Product not found.'
             });
         }
-
-        // =====================================================
-        // CHECK PRODUCT LABORATORY ASSIGNMENT
-        // =====================================================
 
         if (
             product.laboratoryID !==
@@ -667,10 +500,6 @@ exports.uploadLabReport = async (req, res) => {
             });
         }
 
-        // =====================================================
-        // CHECK PRODUCT STATUS
-        // =====================================================
-
         if (
             product.organicStatus !==
             'Verification Requested'
@@ -678,90 +507,55 @@ exports.uploadLabReport = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message:
-                    'A laboratory report can only be uploaded for a product awaiting verification.'
+                    'A report can only be uploaded for a product ' +
+                    'awaiting verification.'
             });
         }
 
-        // =====================================================
-        // CALCULATE SHA-256 HASH
-        // =====================================================
+        try {
+            await validatePDF(req.file.buffer);
+        } catch (_) {
+            return res.status(400).json({
+                success: false,
+                message:
+                    'Please select a readable, unencrypted PDF ' +
+                    'with at least one page.'
+            });
+        }
 
-        const fileHash =
-            crypto
-                .createHash('sha256')
-                .update(req.file.buffer)
-                .digest('hex');
-
-        // =====================================================
-        // REMOVE PREVIOUS REPORT
-        // =====================================================
+        const fileHash = hash(req.file.buffer);
 
         await LabReport.deleteMany({
-            productID:
-                productId,
-
-            laboratoryID:
-                laboratory.laboratoryID
+            productID: productId,
+            laboratoryID: laboratory.laboratoryID
         });
 
-        // =====================================================
-        // SAVE REPORT IN MONGODB
-        // =====================================================
+        const labReport = new LabReport({
+            productID: productId,
+            laboratoryID: laboratory.laboratoryID,
+            fileName: req.file.originalname,
+            contentType: 'application/pdf',
 
-        const labReport =
-            new LabReport({
-                productID:
-                    productId,
-
-                laboratoryID:
-                    laboratory.laboratoryID,
-
-                fileName:
-                    req.file.originalname,
-
-                contentType:
-                    req.file.mimetype,
-
-                fileData:
-                    req.file.buffer,
-
-                fileHash:
-                    fileHash
-            });
+            // Store the original uploaded bytes.
+            fileData: req.file.buffer,
+            fileHash
+        });
 
         await labReport.save();
 
-        // =====================================================
-        // SUCCESS RESPONSE
-        // =====================================================
-
         return res.status(201).json({
             success: true,
-
             message:
                 'Laboratory report uploaded successfully.',
-
             data: {
-                reportID:
-                    labReport._id.toString(),
-
-                productID:
-                    productId,
-
-                laboratoryID:
-                    laboratory.laboratoryID,
-
-                fileName:
-                    labReport.fileName,
-
-                contentType:
-                    labReport.contentType,
-
-                fileHash:
-                    labReport.fileHash,
-
-                uploadedAt:
-                    labReport.uploadedAt
+                reportID: labReport._id.toString(),
+                productID: productId,
+                producerID: product.producerID,
+                laboratoryID: laboratory.laboratoryID,
+                fileName: labReport.fileName,
+                contentType: labReport.contentType,
+                fileHash: labReport.fileHash,
+                uploadedAt: labReport.uploadedAt
             }
         });
 
@@ -771,24 +565,24 @@ exports.uploadLabReport = async (req, res) => {
             error
         );
 
-        return res.status(500).json({
+        return res.status(
+            error.name === 'CastError' ? 400 : 500
+        ).json({
             success: false,
-            message:
-                error.message
+            message: error.message
         });
     }
 };
-
 
 // =====================================================
 // SUBMIT LABORATORY VERIFICATION
 // =====================================================
 
 exports.verifyProduct = async (req, res) => {
+    let committedTransactionID;
+
     try {
-        const {
-            productId
-        } = req.params;
+        const { productId } = req.params;
 
         const {
             laboratoryID,
@@ -797,26 +591,43 @@ exports.verifyProduct = async (req, res) => {
             decision
         } = req.body;
 
-        // =====================================================
-        // VALIDATION
-        // =====================================================
+        if (!mongoose.isValidObjectId(productId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'A valid product ID is required.'
+            });
+        }
+
+        const requiredValues = [
+            laboratoryID,
+            testResult,
+            remarks,
+            decision
+        ];
 
         if (
-            !laboratoryID ||
-            !testResult ||
-            !remarks ||
-            !decision
+            requiredValues.some(
+                value =>
+                    typeof value !== 'string' ||
+                    value.trim() === ''
+            )
         ) {
             return res.status(400).json({
                 success: false,
                 message:
-                    'Laboratory ID, test result, remarks and decision are required.'
+                    'Laboratory ID, test result, remarks ' +
+                    'and decision are required.'
             });
         }
 
+        const cleanLaboratoryID = laboratoryID.trim();
+        const cleanTestResult = testResult.trim();
+        const cleanRemarks = remarks.trim();
+        const cleanDecision = decision.trim();
+
         if (
-            decision !== 'Certified' &&
-            decision !== 'Rejected'
+            cleanDecision !== 'Certified' &&
+            cleanDecision !== 'Rejected'
         ) {
             return res.status(400).json({
                 success: false,
@@ -825,28 +636,32 @@ exports.verifyProduct = async (req, res) => {
             });
         }
 
-        // =====================================================
-        // VERIFY LABORATORY
-        // =====================================================
+        const expectedTestResult =
+            cleanDecision === 'Certified'
+                ? 'Passed'
+                : 'Failed';
 
-        const laboratory =
-            await Laboratory.findOne({
-                laboratoryID:
-                    laboratoryID.trim()
+        if (cleanTestResult !== expectedTestResult) {
+            return res.status(400).json({
+                success: false,
+                message:
+                    'Test result does not match ' +
+                    'the certification decision.'
             });
+        }
+
+        const laboratory = await Laboratory.findOne({
+            laboratoryID: cleanLaboratoryID
+        });
 
         if (!laboratory) {
             return res.status(404).json({
                 success: false,
-                message:
-                    'Laboratory not found.'
+                message: 'Laboratory not found.'
             });
         }
 
-        if (
-            laboratory.approvalStatus !==
-            'Approved'
-        ) {
+        if (laboratory.approvalStatus !== 'Approved') {
             return res.status(403).json({
                 success: false,
                 message:
@@ -854,24 +669,14 @@ exports.verifyProduct = async (req, res) => {
             });
         }
 
-        // =====================================================
-        // VERIFY PRODUCT
-        // =====================================================
-
-        const product =
-            await Product.findById(productId);
+        const product = await Product.findById(productId);
 
         if (!product) {
             return res.status(404).json({
                 success: false,
-                message:
-                    'Product not found.'
+                message: 'Product not found.'
             });
         }
-
-        // =====================================================
-        // CHECK PRODUCT STATUS
-        // =====================================================
 
         if (
             product.organicStatus !==
@@ -884,10 +689,6 @@ exports.verifyProduct = async (req, res) => {
             });
         }
 
-        // =====================================================
-        // CHECK PRODUCT LABORATORY ASSIGNMENT
-        // =====================================================
-
         if (
             product.laboratoryID !==
             laboratory.laboratoryID
@@ -895,83 +696,70 @@ exports.verifyProduct = async (req, res) => {
             return res.status(403).json({
                 success: false,
                 message:
-                    'This product is assigned to another laboratory and cannot be verified by your laboratory.'
+                    'This product is assigned to another laboratory.'
             });
         }
 
-        // =====================================================
-        // VERIFY LAB REPORT EXISTS
-        // =====================================================
-
-        const labReport =
-            await LabReport.findOne({
-                productID:
-                    productId,
-
-                laboratoryID:
-                    laboratory.laboratoryID
-            }).sort({
-                uploadedAt:
-                    -1
-            });
+        const labReport = await LabReport.findOne({
+            productID: productId,
+            laboratoryID: laboratory.laboratoryID
+        }).sort({ uploadedAt: -1 });
 
         if (!labReport) {
             return res.status(400).json({
                 success: false,
                 message:
-                    'Please upload the laboratory PDF report before submitting verification.'
+                    'Please upload the laboratory PDF report ' +
+                    'before submitting verification.'
             });
         }
 
-        // =====================================================
-        // PREPARE VERIFICATION DATA
-        // =====================================================
+        if (
+            !labReport.fileData ||
+            labReport.fileData.length === 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message:
+                    'The uploaded laboratory PDF is empty.'
+            });
+        }
 
-        const certificationDate =
-            new Date();
+        // A pending report from the previous cover flow
+        // must be replaced by a fresh original upload.
+        if (labReport.coverCreatedAt) {
+            return res.status(409).json({
+                success: false,
+                message:
+                    'Please select and upload your original PDF again. ' +
+                    'This pending report uses the previous cover format.'
+            });
+        }
 
-        const cleanTestResult =
-            testResult.trim();
+        if (hash(labReport.fileData) !== labReport.fileHash) {
+            return res.status(409).json({
+                success: false,
+                message:
+                    'Stored report integrity check failed. ' +
+                    'Verification was not submitted.'
+            });
+        }
 
-        const cleanRemarks =
-            remarks.trim();
+        const certificationDate = new Date();
 
         // =====================================================
-        // RECORD VERIFICATION ON HYPERLEDGER FABRIC
-        // =====================================================
-        //
-        // RecordVerification expects 12 arguments:
-        //
-        // 1. productID
-        // 2. productName
-        // 3. category
-        // 4. producerID
-        // 5. farmLocation
-        // 6. harvestDate
-        // 7. laboratoryID
-        // 8. testResult
-        // 9. decision
-        // 10. remarks
-        // 11. verificationDate
-        // 12. labReportHash
-        //
-        // The PDF itself remains in MongoDB.
-        // Only its SHA-256 hash is stored on Fabric.
-        //
+        // RECORD UPLOADED PDF HASH ON FABRIC
         // =====================================================
 
         let gateway;
         let blockchainHash;
 
         try {
-            const connection =
-                await getOrg2Contract();
+            const connection = await getOrg2Contract();
 
-            gateway =
-                connection.gateway;
+            gateway = connection.gateway;
 
-            const contract =
-                connection.contract;
+            const contract = connection.contract;
 
             const submittedTransaction =
                 await contract.submitAsync(
@@ -986,7 +774,7 @@ exports.verifyProduct = async (req, res) => {
                             product.harvestDate,
                             laboratory.laboratoryID,
                             cleanTestResult,
-                            decision,
+                            cleanDecision,
                             cleanRemarks,
                             certificationDate.toISOString(),
                             labReport.fileHash
@@ -995,11 +783,21 @@ exports.verifyProduct = async (req, res) => {
                 );
 
             blockchainHash =
-                submittedTransaction
-                    .getTransactionId();
+                submittedTransaction.getTransactionId();
 
-            await submittedTransaction
-                .getResult();
+            await submittedTransaction.getResult();
+
+            const commitStatus =
+                await submittedTransaction.getStatus();
+
+            if (!commitStatus.successful) {
+                throw new Error(
+                    'Fabric transaction was not committed ' +
+                    'successfully: ' + blockchainHash
+                );
+            }
+
+            committedTransactionID = blockchainHash;
 
         } catch (fabricError) {
             console.error(
@@ -1007,24 +805,31 @@ exports.verifyProduct = async (req, res) => {
                 fabricError
             );
 
-            return res.status(500).json({
+            return res.status(502).json({
                 success: false,
-
                 message:
-                    'Blockchain verification failed. MongoDB product status was not changed.',
-
-                error:
-                    fabricError.message
+                    'Blockchain confirmation failed. ' +
+                    'MongoDB product status was not changed. ' +
+                    'Check the transaction status before retrying.',
+                transactionID: blockchainHash,
+                error: fabricError.message
             });
 
         } finally {
             if (gateway) {
-                gateway.close();
+                try {
+                    gateway.close();
+                } catch (closeError) {
+                    console.error(
+                        'Gateway Close Error:',
+                        closeError
+                    );
+                }
             }
         }
 
         // =====================================================
-        // UPDATE PRODUCT IN MONGODB
+        // UPDATE PRODUCT AFTER SUCCESSFUL FABRIC COMMIT
         // =====================================================
 
         product.laboratoryID =
@@ -1033,35 +838,28 @@ exports.verifyProduct = async (req, res) => {
         product.laboratoryName =
             laboratory.fullName;
 
-        product.testResult =
-            cleanTestResult;
+        product.testResult = cleanTestResult;
+        product.labRemarks = cleanRemarks;
+        product.organicStatus = cleanDecision;
+        product.certificationDate = certificationDate;
 
-        product.labRemarks =
-            cleanRemarks;
-
-        product.organicStatus =
-            decision;
-
-        product.certificationDate =
-            certificationDate;
-
+        // blockchainHash stores the transaction ID.
         product.blockchainHash =
-            blockchainHash;
+            committedTransactionID;
 
         await product.save();
 
-        // =====================================================
-        // SUCCESS RESPONSE
-        // =====================================================
-
         return res.status(200).json({
             success: true,
-
             message:
                 'Product verification submitted successfully.',
-
-            data:
-                product
+            data: product,
+            report: {
+                reportID: labReport._id.toString(),
+                fileName: labReport.fileName,
+                fileHash: labReport.fileHash,
+                transactionID: committedTransactionID
+            }
         });
 
     } catch (error) {
@@ -1070,25 +868,31 @@ exports.verifyProduct = async (req, res) => {
             error
         );
 
-        if (
-            error.name ===
-            'CastError'
-        ) {
+        if (committedTransactionID) {
+            return res.status(500).json({
+                success: false,
+                message:
+                    'Verification was committed to Fabric, ' +
+                    'but the MongoDB update failed. ' +
+                    'Reconcile this transaction before retrying.',
+                transactionID: committedTransactionID
+            });
+        }
+
+        if (error.name === 'CastError') {
             return res.status(400).json({
                 success: false,
                 message:
-                    'Invalid product ID.'
+                    'An invalid database ID was encountered.'
             });
         }
 
         return res.status(500).json({
             success: false,
-            message:
-                error.message
+            message: error.message
         });
     }
 };
-
 
 // =====================================================
 // VIEW / DOWNLOAD LABORATORY REPORT
@@ -1096,60 +900,58 @@ exports.verifyProduct = async (req, res) => {
 
 exports.getLabReport = async (req, res) => {
     try {
-        const {
-            productId
-        } = req.params;
+        const { productId } = req.params;
 
-        // =====================================================
-        // VALIDATE PRODUCT ID
-        // =====================================================
-
-        if (!productId) {
+        if (
+            !productId ||
+            !mongoose.isValidObjectId(productId)
+        ) {
             return res.status(400).json({
                 success: false,
-                message:
-                    'Product ID is required.'
+                message: 'A valid product ID is required.'
             });
         }
 
-        // =====================================================
-        // FIND LATEST LABORATORY REPORT
-        // =====================================================
-
-        const labReport =
-            await LabReport.findOne({
-                productID:
-                    productId
-            }).sort({
-                uploadedAt:
-                    -1
-            });
-
-        // =====================================================
-        // REPORT NOT FOUND
-        // =====================================================
+        const labReport = await LabReport.findOne({
+            productID: productId
+        }).sort({ uploadedAt: -1 });
 
         if (!labReport) {
             return res.status(404).json({
                 success: false,
-                message:
-                    'Laboratory report not found.'
+                message: 'Laboratory report not found.'
             });
         }
 
-        // =====================================================
-        // SEND PDF
-        // =====================================================
+        if (
+            !labReport.fileData ||
+            labReport.fileData.length === 0
+        ) {
+            return res.status(404).json({
+                success: false,
+                message: 'Laboratory report is empty.'
+            });
+        }
+
+        if (hash(labReport.fileData) !== labReport.fileHash) {
+            return res.status(409).json({
+                success: false,
+                message:
+                    'Laboratory report integrity check failed.'
+            });
+        }
+
+        const downloadName =
+            `AgriChain_${productId}_Report.pdf`;
 
         res.setHeader(
             'Content-Type',
-            labReport.contentType ||
-                'application/pdf'
+            'application/pdf'
         );
 
         res.setHeader(
             'Content-Disposition',
-            `inline; filename="${labReport.fileName}"`
+            `inline; filename="${downloadName}"`
         );
 
         res.setHeader(
@@ -1157,9 +959,14 @@ exports.getLabReport = async (req, res) => {
             labReport.fileData.length
         );
 
-        return res
-            .status(200)
-            .send(labReport.fileData);
+        res.setHeader(
+            'Cache-Control',
+            'no-store'
+        );
+
+        return res.status(200).send(
+            labReport.fileData
+        );
 
     } catch (error) {
         console.error(
@@ -1170,9 +977,7 @@ exports.getLabReport = async (req, res) => {
         return res.status(500).json({
             success: false,
             message:
-                'Failed to retrieve laboratory report.',
-            error:
-                error.message
+                'Failed to retrieve laboratory report.'
         });
     }
 };

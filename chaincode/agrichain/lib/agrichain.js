@@ -1087,6 +1087,64 @@ class AgriChain extends Contract {
         );
     }
 
+    // ============================================================
+    // RECORD CONSUMER FEEDBACK
+    // ============================================================
+    async RecordConsumerFeedback(ctx, feedbackID, productID, feedbackHash) {
+        this._requireOrg2(ctx);
+
+        if (
+            !/^[a-f0-9]{24}$/.test(feedbackID) ||
+            !/^[a-f0-9]{24}$/.test(productID) ||
+            !/^[a-f0-9]{64}$/.test(feedbackHash)
+        ) {
+            throw new Error('Invalid feedback ID, product ID, or SHA-256 hash.');
+        }
+
+        const key = ctx.stub.createCompositeKey('ConsumerFeedback', [feedbackID]);
+        const existingBytes = await ctx.stub.getState(key);
+
+        if (existingBytes.length > 0) {
+            const existing = JSON.parse(Buffer.from(existingBytes).toString('utf8'));
+
+            if (
+                existing.ProductID !== productID ||
+                existing.FeedbackHash !== feedbackHash
+            ) {
+                throw new Error('Feedback ID already belongs to a different submission.');
+            }
+
+            return JSON.stringify(existing);
+        }
+
+        const productBytes = await ctx.stub.getState(productID);
+
+        if (productBytes.length === 0) {
+            throw new Error('Product does not exist on the ledger.');
+        }
+
+        const product = JSON.parse(Buffer.from(productBytes).toString('utf8'));
+
+        if (product.DocType !== 'Product' || product.OrganicStatus !== 'Certified') {
+            throw new Error('Only certified products can receive feedback.');
+        }
+
+        const feedback = {
+            DocType: 'ConsumerFeedback',
+            FeedbackID: feedbackID,
+            ProductID: productID,
+            FeedbackHash: feedbackHash,
+            TransactionID: ctx.stub.getTxID()
+        };
+
+        await ctx.stub.putState(
+            key,
+            Buffer.from(stringify(sortKeysRecursive(feedback)))
+        );
+
+        return JSON.stringify(feedback);
+    }
+
 
     // ============================================================
     // UTILITY FUNCTIONS
