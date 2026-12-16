@@ -12,12 +12,11 @@ const productRoutes = require('./routes/productRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const laboratoryRoutes = require('./routes/laboratoryRoutes');
 
-const app = express();
+const {
+    startConsumerFeedbackRecovery
+} = require('./services/consumerFeedbackRecovery');
 
-// ======================
-// DATABASE
-// ======================
-connectDB();
+const app = express();
 
 // ======================
 // MIDDLEWARE
@@ -48,23 +47,34 @@ app.get('/', (req, res) => {
 // ======================
 // ROUTES
 // ======================
-//app.use("/api/auth", authRoutes);
 app.use('/producer', producerRoutes);
 app.use('/product', productRoutes);
 app.use('/admin', adminRoutes);
 app.use('/laboratory', laboratoryRoutes);
-
-// Future modules
-// app.use('/consumer', require('./routes/consumerRoutes'));
 
 // ======================
 // START SERVER
 // ======================
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-    console.log('====================================');
-    console.log('AgriChain Backend Started');
-    console.log(`Server running at http://localhost:${PORT}`);
-    console.log('====================================');
-});
+async function startServer() {
+    try {
+        // Connect to MongoDB first.
+        await connectDB();
+
+        // Start recovery only after MongoDB is connected.
+        startConsumerFeedbackRecovery();
+
+        app.listen(PORT, () => {
+            console.log('====================================');
+            console.log('AgriChain Backend Started');
+            console.log(`Server running at http://localhost:${PORT}`);
+            console.log('====================================');
+        });
+    } catch (error) {
+        console.error('Backend startup failed:', error.message);
+        process.exit(1);
+    }
+}
+
+startServer();

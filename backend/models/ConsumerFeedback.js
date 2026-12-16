@@ -40,7 +40,29 @@ const consumerFeedbackSchema = new mongoose.Schema(
             default: 'Pending',
             required: true
         },
-        transactionID: String
+        transactionID: String,
+
+        // Recovery worker fields
+        ledgerProcessingToken: {
+            type: String,
+            default: undefined
+        },
+        ledgerProcessingUntil: {
+            type: Date,
+            default: undefined
+        },
+        ledgerAttempts: {
+            type: Number,
+            default: 0
+        },
+        ledgerLastAttemptAt: {
+            type: Date,
+            default: undefined
+        },
+        ledgerLastError: {
+            type: String,
+            default: undefined
+        }
     },
     { timestamps: true }
 );
@@ -54,6 +76,13 @@ consumerFeedbackSchema.index({
     productID: 1,
     ledgerStatus: 1,
     createdAt: -1
+});
+
+// Helps the recovery worker locate pending records.
+consumerFeedbackSchema.index({
+    ledgerStatus: 1,
+    ledgerProcessingUntil: 1,
+    createdAt: 1
 });
 
 module.exports = mongoose.model(

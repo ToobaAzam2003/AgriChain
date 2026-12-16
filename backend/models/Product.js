@@ -70,6 +70,24 @@ const productSchema = new mongoose.Schema(
             default: ''
         },
 
+        failureReasons: {
+            type: [
+                {
+                    testName: {
+                        type: String,
+                        required: true,
+                        trim: true,
+                    },
+                    reason: {
+                        type: String,
+                        required: true,
+                        trim: true,
+                    }
+                },
+            ],
+            default: [],
+        },
+
         certificationDate: {
             type: Date,
             default: null

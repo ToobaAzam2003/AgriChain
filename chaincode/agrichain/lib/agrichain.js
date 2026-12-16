@@ -1145,6 +1145,38 @@ class AgriChain extends Contract {
         return JSON.stringify(feedback);
     }
 
+// ============================================================
+// READ CONSUMER FEEDBACK
+// ============================================================
+async ReadConsumerFeedback(ctx, feedbackID) {
+    this._requireOrg2(ctx);
+
+    if (!/^[a-f0-9]{24}$/.test(feedbackID)) {
+        throw new Error('Invalid feedback ID.');
+    }
+
+    const key = ctx.stub.createCompositeKey(
+        'ConsumerFeedback',
+        [feedbackID]
+    );
+
+    const feedbackBytes = await ctx.stub.getState(key);
+
+    if (!feedbackBytes || feedbackBytes.length === 0) {
+        throw new Error('Consumer feedback record does not exist on the ledger.');
+    }
+
+    const feedback = JSON.parse(
+        Buffer.from(feedbackBytes).toString('utf8')
+    );
+
+    if (feedback.DocType !== 'ConsumerFeedback') {
+        throw new Error('Invalid consumer feedback record.');
+    }
+
+    return JSON.stringify(feedback);
+}
+
 
     // ============================================================
     // UTILITY FUNCTIONS

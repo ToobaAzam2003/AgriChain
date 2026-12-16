@@ -190,18 +190,43 @@ router.post(
                 }
 
                 const record = JSON.parse(
-                    Buffer.from(await submitted.getResult()).toString('utf8')
-                );
+    Buffer.from(await submitted.getResult()).toString('utf8')
+);
+
+const verified = JSON.parse(
+    Buffer.from(
+        await connection.contract.evaluateTransaction(
+            'ReadConsumerFeedback',
+            feedback._id.toString()
+        )
+    ).toString('utf8')
+);
+
+if (
+    verified.FeedbackID !== feedback._id.toString() ||
+    verified.ProductID !== productID ||
+    verified.FeedbackHash !== feedbackHash
+) {
+    throw new Error('Blockchain feedback verification failed.');
+}
 
                 await ConsumerFeedback.updateOne(
-                    { _id: feedback._id },
-                    {
-                        $set: {
-                            ledgerStatus: 'Recorded',
-                            transactionID: record.TransactionID
-                        }
-                    }
-                );
+    {
+        _id: feedback._id,
+        ledgerStatus: 'Pending'
+    },
+    {
+        $set: {
+            ledgerStatus: 'Recorded',
+            transactionID: record.TransactionID
+        },
+        $unset: {
+            ledgerProcessingToken: 1,
+            ledgerProcessingUntil: 1,
+            ledgerLastError: 1
+        }
+    }
+);
 
                 return res.status(201).json({
                     message: 'Feedback submitted.',

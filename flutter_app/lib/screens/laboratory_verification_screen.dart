@@ -1,3 +1,4 @@
+
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -26,14 +27,22 @@ class _LaboratoryVerificationScreenState
     extends State<LaboratoryVerificationScreen> {
   final _formKey = GlobalKey<FormState>();
   final _remarksController = TextEditingController();
+
   Uint8List? _reportBytes;
   String? _fileName;
   String? _decision;
   Map<String, dynamic>? _uploadedReport;
+
   bool _busy = false;
 
   String get _laboratoryID =>
       widget.laboratoryData['laboratoryID']?.toString().trim() ?? '';
+
+  bool get _reportReady =>
+      _reportBytes != null &&
+      _fileName != null &&
+      _uploadedReport != null &&
+      (_decision == 'Certified' || _decision == 'Rejected');
 
   @override
   void dispose() {
@@ -41,58 +50,422 @@ class _LaboratoryVerificationScreenState
     super.dispose();
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red : null,
+      ),
+    );
+  }
+
+  String _cleanError(Object error) {
+    return error.toString().replaceFirst('Exception: ', '');
+  }
+
+  List<Map<String, dynamic>> _getReportList(String key) {
+    final value = _uploadedReport?[key];
+
+    if (value is! List) return [];
+
+    return value
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  String _firstAvailable(
+    Map<String, dynamic> item,
+    List<String> keys, {
+    String fallback = 'Not available',
+  }) {
+    for (final key in keys) {
+      final value = item[key];
+
+      if (value != null && value.toString().trim().isNotEmpty) {
+        return value.toString().trim();
+      }
+    }
+
+    return fallback;
+  }
+
+  Widget _buildExtractedSection({
+    required String title,
+    required List<Map<String, dynamic>> items,
+    required IconData icon,
+  }) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Text('${items.length}'),
+              ],
+            ),
+            const Divider(height: 20),
+            if (items.isEmpty)
+              const Text('No extracted entries were returned.')
+            else
+              ...items.map((item) {
+                final name = _firstAvailable(
+                  item,
+                  [
+                    'testName',
+                    'parameter',
+                    'testParameter',
+                    'checkName',
+                    'complianceCheck',
+                    'name',
+                  ],
+                  fallback: 'Unnamed item',
+                );
+
+                final result = _firstAvailable(
+                  item,
+                  [
+                    'result',
+                    'value',
+                    'evidence',
+                    'evidenceOrObservation',
+                    'evidenceOrDemoObservation',
+                  ],
+                  fallback: '',
+                );
+
+                final status = _firstAvailable(
+                  item,
+                  ['status'],
+                  fallback: 'Not available',
+                );
+
+                final passed = status.toLowerCase() == 'pass' ||
+                    status.toLowerCase() == 'passed';
+
+                final failed = status.toLowerCase() == 'fail' ||
+                    status.toLowerCase() == 'failed';
+
+                final statusColor = failed
+                    ? Colors.red
+                    : passed
+                        ? Colors.green
+                        : Colors.orange;
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            status,
+                            style: TextStyle(
+                              color: statusColor,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (result.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          result,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDecisionCard() {
+    final rejected = _decision == 'Rejected';
+    final color = rejected ? Colors.red : Colors.green;
+
+    return Card(
+      color: color.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(
+              rejected ? Icons.cancel : Icons.verified,
+              color: color,
+              size: 36,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Automatic Certification Decision',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _decision!,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'Test Result: '
+                    '${_uploadedReport?['testResult'] ?? 'Not available'}',
+                    style: TextStyle(
+                      color: color,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFailedResults() {
+    final failedTests = _getReportList('failedTests');
+
+    if (failedTests.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Card(
+      color: Colors.red.withValues(alpha: 0.06),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.warning_amber, color: Colors.red),
+                SizedBox(width: 8),
+                Text(
+                  'Failed Tests / Compliance Checks',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.red,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ...failedTests.map((item) {
+              final name = _firstAvailable(
+                item,
+                [
+                  'testName',
+                  'parameter',
+                  'testParameter',
+                  'checkName',
+                  'complianceCheck',
+                  'name',
+                ],
+                fallback: 'Failed item',
+              );
+
+              final section = _firstAvailable(
+                item,
+                ['section'],
+                fallback: '',
+              );
+
+              final status = _firstAvailable(
+                item,
+                ['status'],
+                fallback: 'Failed',
+              );
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (section.isNotEmpty)
+                      Text(
+                        section,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    Text(
+                      'Status: $status',
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _selectReport() async {
-    setState(() => _busy = true);
+    if (_busy) return;
+
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+      allowMultiple: false,
+      withData: true,
+    );
+
+    if (result == null || result.files.isEmpty) return;
+
+    final file = result.files.single;
+    final bytes = file.bytes;
+
+    if (bytes == null || bytes.isEmpty) {
+      _showMessage('The selected PDF is empty or could not be read.',
+          isError: true);
+      return;
+    }
+
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      _showMessage('Please select a PDF file.', isError: true);
+      return;
+    }
+
+    final signature = String.fromCharCodes(bytes.take(5));
+
+    if (signature != '%PDF-') {
+      _showMessage('The selected file is not a valid PDF.',
+          isError: true);
+      return;
+    }
+
+    if (_laboratoryID.isEmpty) {
+      _showMessage('Laboratory ID is missing. Please log in again.',
+          isError: true);
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _reportBytes = null;
+      _fileName = null;
+      _uploadedReport = null;
+      _decision = null;
+    });
+
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-        allowMultiple: false,
-        withData: true,
+      // Step 1: Ask the backend to pre-validate the PDF.
+      await LaboratoryService.validateLabReport(
+        reportBytes: bytes,
+        fileName: file.name,
       );
-      if (!mounted || result == null || result.files.isEmpty) return;
-      final file = result.files.single;
-      final bytes = file.bytes;
-      if (!file.name.toLowerCase().endsWith('.pdf') ||
-          bytes == null ||
-          bytes.isEmpty) {
-        throw Exception('Please choose a non-empty PDF report.');
+
+      if (!mounted) return;
+
+      // Step 2: Immediately upload the PDF.
+      // The backend extracts tests and compliance results here.
+      final report = await LaboratoryService.uploadLabReport(
+        productId: widget.product.id,
+        laboratoryID: _laboratoryID,
+        reportBytes: bytes,
+        fileName: file.name,
+      );
+
+      if (!mounted) return;
+
+      final extractedDecision =
+          report['certificationDecision']?.toString();
+
+      if (extractedDecision != 'Certified' &&
+          extractedDecision != 'Rejected') {
+        throw Exception(
+          'The backend did not return a valid certification decision.',
+        );
       }
-      // A basic signature check; the server must also validate uploads.
-      final header = String.fromCharCodes(bytes.take(1024));
-      if (!header.contains('%PDF-')) {
-        throw Exception('The selected file does not have a PDF header.');
-      }
+
       setState(() {
         _reportBytes = bytes;
         _fileName = file.name;
-        _uploadedReport = null;
+        _uploadedReport = report;
+        _decision = extractedDecision;
       });
+
+      _showMessage(
+        'PDF uploaded and analyzed successfully. '
+        'Automatic decision: $extractedDecision.',
+      );
     } catch (error) {
-      _showMessage(error.toString().replaceFirst('Exception: ', ''));
+      if (!mounted) return;
+
+      setState(() {
+        _reportBytes = null;
+        _fileName = null;
+        _uploadedReport = null;
+        _decision = null;
+      });
+
+      _showMessage(_cleanError(error), isError: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
   Future<void> _previewReport() async {
     final bytes = _reportBytes;
+
     if (bytes == null) return;
-    final name = _fileName ?? 'laboratory_report.pdf';
+
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Laboratory Report')),
+          appBar: AppBar(
+            title: const Text('Laboratory Report'),
+          ),
           body: PdfPreview(
             build: (_) async => bytes,
-            pdfFileName: name,
+            pdfFileName: _fileName ?? 'laboratory_report.pdf',
             allowPrinting: true,
             allowSharing: true,
             canChangeOrientation: false,
@@ -104,56 +477,64 @@ class _LaboratoryVerificationScreenState
   }
 
   Future<void> _submitVerification() async {
-    if (_busy || !(_formKey.currentState?.validate() ?? false)) return;
+    if (_busy) return;
+
+    if (!_reportReady) {
+      _showMessage(
+        'Please select a valid PDF and wait for its automatic analysis.',
+        isError: true,
+      );
+      return;
+    }
+
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
     if (_laboratoryID.isEmpty) {
-      _showMessage('Laboratory ID is missing. Please log in again.');
+      _showMessage('Laboratory ID is missing. Please log in again.',
+          isError: true);
       return;
     }
-    if (_reportBytes == null || _fileName == null) {
-      _showMessage('Please choose a PDF report before submitting.');
-      return;
-    }
-    final decision = _decision;
-    if (decision == null) return;
+
     setState(() => _busy = true);
+
     try {
-      // Keep the successful upload when retrying a failed verification.
-      // Selecting a different file clears this metadata and uploads again.
-      if (_uploadedReport == null) {
-        final report = await LaboratoryService.uploadLabReport(
-          productId: widget.product.id,
-          laboratoryID: _laboratoryID,
-          reportBytes: _reportBytes!,
-          fileName: _fileName!,
-        );
-        if (!mounted) return;
-        setState(() => _uploadedReport = report);
-      }
+      // The backend independently extracts the report again.
+      // It does not trust a decision supplied by the Flutter app.
       await LaboratoryService.verifyProduct(
         productId: widget.product.id,
         laboratoryID: _laboratoryID,
-        // Preserve the existing backend and chaincode field values.
-        testResult: decision == 'Certified' ? 'Passed' : 'Failed',
         remarks: _remarksController.text.trim(),
-        decision: decision,
       );
+
       if (!mounted) return;
-      _showMessage('Product marked as $decision. Verification recorded.');
+
+      _showMessage(
+        'Product verification submitted successfully. '
+        'Decision: $_decision.',
+      );
+
       Navigator.of(context).pop(true);
     } catch (error) {
-      _showMessage(error.toString().replaceFirst('Exception: ', ''));
+      _showMessage(_cleanError(error), isError: true);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
+
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Product Verification')),
+        appBar: AppBar(
+          title: const Text('Product Verification'),
+        ),
         body: Form(
           key: _formKey,
           child: ListView(
@@ -175,29 +556,32 @@ class _LaboratoryVerificationScreenState
                         'Accreditation Number: '
                         '${widget.laboratoryData['labAccreditationNumber'] ?? 'Not available'}',
                       ),
-
                       const Divider(height: 28),
-
                       Text(
                         'Producer Information',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 8),
-                      SelectableText('Producer Name: ${product.producerName}'),
-                      SelectableText('Producer ID: ${product.producerID}'),
-                      SelectableText('Farm Location: ${product.farmLocation}'),
-
+                      SelectableText(
+                        'Producer Name: ${product.producerName}',
+                      ),
+                      SelectableText(
+                        'Producer ID: ${product.producerID}',
+                      ),
+                      SelectableText(
+                        'Farm Location: ${product.farmLocation}',
+                      ),
                       const Divider(height: 28),
-
                       Text(
                         'Product Information',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 8),
-                      SelectableText('Product Name: ${product.productName}'),
+                      SelectableText(
+                        'Product Name: ${product.productName}',
+                      ),
                       SelectableText('Product ID: ${product.id}'),
                       SelectableText('Category: ${product.category}'),
-
                       const SizedBox(height: 12),
                       const Text(
                         'Use these details when preparing the laboratory PDF.',
@@ -206,15 +590,15 @@ class _LaboratoryVerificationScreenState
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               Text(
                 'Laboratory PDF Report',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
               const Text(
-                'Choose an existing laboratory report from your device. '
-                'Review the report and select the certification decision below.',
+                'Select the laboratory PDF. It will first be validated, '
+                'then uploaded and analyzed automatically.',
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
@@ -226,6 +610,15 @@ class _LaboratoryVerificationScreenState
                       : 'Choose Another PDF',
                 ),
               ),
+              if (_busy) ...[
+                const SizedBox(height: 12),
+                const LinearProgressIndicator(),
+                const SizedBox(height: 8),
+                const Text(
+                  'Validating and extracting information from the PDF...',
+                  textAlign: TextAlign.center,
+                ),
+              ],
               if (_fileName != null) ...[
                 const SizedBox(height: 8),
                 Text('Selected: $_fileName'),
@@ -236,70 +629,138 @@ class _LaboratoryVerificationScreenState
                 ),
               ],
               if (_uploadedReport != null) ...[
-                const Text('Report uploaded successfully.'),
-                const SizedBox(height: 8),
-                SelectableText(
-                  'SHA-256: ${_uploadedReport!['fileHash'] ?? ''}',
-                ),
-              ],
-              const SizedBox(height: 24),
-              DropdownButtonFormField<String>(
-                initialValue: _decision,
-                decoration: const InputDecoration(
-                  labelText: 'Certification Decision',
-                  border: OutlineInputBorder(),
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'Certified',
-                    child: Text('Certified'),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.check_circle, color: Colors.green),
+                            SizedBox(width: 8),
+                            Text(
+                              'Report uploaded successfully',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        SelectableText(
+                          'SHA-256: '
+                          '${_uploadedReport!['fileHash'] ?? 'Not available'}',
+                        ),
+                        if (_uploadedReport!['reportID'] != null)
+                          SelectableText(
+                            'Report ID: ${_uploadedReport!['reportID']}',
+                          ),
+                      ],
+                    ),
                   ),
-                  DropdownMenuItem(value: 'Rejected', child: Text('Rejected')),
-                ],
-                onChanged: _busy
-                    ? null
-                    : (value) {
-                        setState(() => _decision = value);
-                      },
-                validator: (value) => value == null
-                    ? 'Please select a certification decision.'
-                    : null,
+                ),
+                const SizedBox(height: 12),
+                _buildDecisionCard(),
+                _buildFailedResults(),
+                _buildExtractedSection(
+                  title: 'Extracted Laboratory Test Results',
+                  items: _getReportList('laboratoryTests'),
+                  icon: Icons.science,
+                ),
+                _buildExtractedSection(
+                  title: 'Extracted Organic Compliance Review',
+                  items: _getReportList('complianceChecks'),
+                  icon: Icons.fact_check,
+                ),
+                if (_decision == 'Rejected' &&
+                    _uploadedReport!['rejectionMessage'] != null)
+                  Card(
+                    color: Colors.red.withValues(alpha: 0.06),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                        _uploadedReport!['rejectionMessage'].toString(),
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 20),
+              Text(
+                'Laboratory Remarks',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               TextFormField(
                 controller: _remarksController,
                 enabled: !_busy,
                 minLines: 3,
                 maxLines: 5,
+                maxLength: 2000,
                 decoration: const InputDecoration(
                   labelText: 'Laboratory Remarks',
                   hintText:
-                      'Explain the decision based on the uploaded report.',
+                      'Explain the verification outcome based on the report.',
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) => (value ?? '').trim().isEmpty
-                    ? 'Please enter laboratory remarks.'
-                    : null,
+                validator: (value) {
+                  final remarks = (value ?? '').trim();
+
+                  if (remarks.isEmpty) {
+                    return 'Please enter laboratory remarks.';
+                  }
+
+                  if (remarks.length < 10) {
+                    return 'Remarks must contain at least 10 characters.';
+                  }
+
+                  if (remarks.length > 2000) {
+                    return 'Remarks cannot exceed 2000 characters.';
+                  }
+
+                  return null;
+                },
               ),
               const SizedBox(height: 12),
               const Text(
-                'The laboratory makes this decision after reviewing the report. '
-                'The app does not extract or assess PDF test results automatically.',
+                'The certification decision is extracted automatically '
+                'from the uploaded PDF. The backend rechecks the report '
+                'before recording the verification on the blockchain.',
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
-                onPressed: _busy ? null : _submitVerification,
+                onPressed: _busy || !_reportReady
+                    ? null
+                    : _submitVerification,
                 icon: _busy
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
                       )
                     : const Icon(Icons.verified),
                 label: Text(
-                  _busy ? 'Please wait...' : 'Upload & Submit Verification',
+                  _busy
+                      ? 'Please wait...'
+                      : 'Submit Final Verification',
                 ),
               ),
+              if (!_reportReady)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Upload and analyze a valid PDF to enable final verification.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ),
             ],
           ),
         ),

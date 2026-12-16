@@ -1,3 +1,4 @@
+
 'use strict';
 
 const express = require('express');
@@ -65,7 +66,19 @@ router.get(
     '/verified-products',
     laboratoryController.getVerifiedProducts
 );
-//6ab1ffbdaa39082bc1323634
+
+// =====================================================
+// PRE-VALIDATE LABORATORY PDF
+// Called immediately after file selection.
+// Does not save or hash the PDF.
+// =====================================================
+
+router.post(
+    '/validate-report',
+    upload.single('labReport'),
+    laboratoryController.validateLabReport
+);
+
 // =====================================================
 // UPLOAD LABORATORY REPORT
 // =====================================================
